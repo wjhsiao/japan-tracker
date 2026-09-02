@@ -1,4 +1,5 @@
-import { Expense, Settings } from './types'
+import { Expense, Settings, Trip } from './types'
+import { currencySymbol } from './utils'
 
 function safeFilename(e: Expense): string {
   const safe = e.storeName.replace(/[\\/:*?"<>|]/g, '_').slice(0, 30)
@@ -8,7 +9,8 @@ function safeFilename(e: Expense): string {
 export async function exportZip(
   expenses: Expense[],
   settings: Settings,
-  photos: Map<string, string>
+  photos: Map<string, string>,
+  trip: Trip
 ): Promise<void> {
   const [{ default: JSZip }, XLSX] = await Promise.all([
     import('jszip'),
@@ -17,13 +19,14 @@ export async function exportZip(
 
   const zip = new JSZip()
   const photosFolder = zip.folder('photos')!
+  const symbol = currencySymbol(trip.currency)
 
   // Build Excel rows
-  const headers = ['日期', '店名', '店名（日文）', '金額（JPY）', '類別', '付款方式', '付款人', '品項明細', '備註', '收據照片']
+  const headers = ['日期', '店名', '外語店名', `金額（${trip.currency}）`, '類別', '付款方式', '付款人', '品項明細', '備註', '收據照片']
   const aoa: unknown[][] = [headers]
 
   for (const e of expenses) {
-    const items = e.items?.map(i => `${i.nameTw} ¥${i.price}`).join(' / ') ?? ''
+    const items = e.items?.map(i => `${i.nameTw} ${symbol}${i.price}`).join(' / ') ?? ''
     const hasPhoto = photos.has(e.id)
     const filename = hasPhoto ? safeFilename(e) : ''
 

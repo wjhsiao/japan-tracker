@@ -1,5 +1,6 @@
-import { Expense, Settings, Trip, CATEGORIES } from './types'
+import { Expense, Trip, Currency, CATEGORIES } from './types'
 import { sumJPY } from './utils'
+import { sumTWD, expenseTWD } from './currency'
 import { expensesInTrip } from './settings'
 
 export type ShareTheme =
@@ -16,6 +17,8 @@ export interface ShareData {
   date: string
   totalAmount: number
   totalAmountTWD: number
+  /** Which currency totalAmount / topItemAmount are in — the owning trip's currency. */
+  currency: Currency
   count: number
   /** Largest single expense that day (store name preferred, else category) */
   topItemName: string
@@ -36,6 +39,8 @@ export interface TripRecap {
   name: string
   total: number
   totalTWD: number
+  /** Which currency total / dailyAvg / biggestDay.amount / biggestItem.amount are in. */
+  currency: Currency
   days: number
   count: number
   dailyAvg: number
@@ -52,10 +57,11 @@ const CAT_BAR = [
   'bg-purple-400', 'bg-rose-400', 'bg-green-400', 'bg-indigo-400', 'bg-gray-400',
 ]
 
-export function buildTripRecap(expenses: Expense[], trip: Trip, settings: Settings): TripRecap {
+export function buildTripRecap(expenses: Expense[], trip: Trip): TripRecap {
   const items = expensesInTrip(expenses, trip)
   const total = sumJPY(items)
-  const totalTWD = Math.round(total * settings.exchangeRateJPYtoTWD)
+  // Drift-free: sums each expense's TWD value as stored at save time, not total × today's rate.
+  const totalTWD = Math.round(sumTWD(items, trip.exchangeRate))
   const days = Math.max(1, trip.tripDays)
 
   // Category aggregation (by amount)
@@ -90,12 +96,16 @@ export function buildTripRecap(expenses: Expense[], trip: Trip, settings: Settin
 
   // Per-person aggregation
   const byPersonMap = new Map<string, number>()
-  for (const e of items) byPersonMap.set(e.paidBy, (byPersonMap.get(e.paidBy) ?? 0) + e.amountJPY)
+  const byPersonTWDMap = new Map<string, number>()
+  for (const e of items) {
+    byPersonMap.set(e.paidBy, (byPersonMap.get(e.paidBy) ?? 0) + e.amountJPY)
+    byPersonTWDMap.set(e.paidBy, (byPersonTWDMap.get(e.paidBy) ?? 0) + expenseTWD(e, trip.exchangeRate))
+  }
   const byPerson = [...byPersonMap.entries()]
     .map(([name, amount]) => ({
       name,
       amount,
-      amountTWD: Math.round(amount * settings.exchangeRateJPYtoTWD),
+      amountTWD: Math.round(byPersonTWDMap.get(name) ?? 0),
       pct: total > 0 ? Math.round((amount / total) * 100) : 0,
     }))
     .sort((a, b) => b.amount - a.amount)
@@ -104,6 +114,7 @@ export function buildTripRecap(expenses: Expense[], trip: Trip, settings: Settin
     name: trip.name,
     total,
     totalTWD,
+    currency: trip.currency,
     days,
     count: items.length,
     dailyAvg: Math.round(total / days),
@@ -149,11 +160,12 @@ export function metaChips(d: ShareData, f: ShareFields, dayNumber: number): stri
 export function buildShareData(
   expenses: Expense[],
   date: string,
-  settings: Settings
+  trip: Trip
 ): ShareData {
   const dayExpenses = expenses.filter(e => e.date === date)
   const totalAmount = sumJPY(dayExpenses)
-  const totalAmountTWD = Math.round(totalAmount * settings.exchangeRateJPYtoTWD)
+  // Drift-free: sums each expense's TWD value as stored at save time.
+  const totalAmountTWD = Math.round(sumTWD(dayExpenses, trip.exchangeRate))
 
   // Largest single expense → its store name (fallback to category)
   let top: Expense | null = null
@@ -167,6 +179,7 @@ export function buildShareData(
     date,
     totalAmount,
     totalAmountTWD,
+    currency: trip.currency,
     count: dayExpenses.length,
     topItemName,
     topItemAmount,

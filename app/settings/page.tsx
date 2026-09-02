@@ -4,16 +4,19 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import PageShell from '../components/layout/PageShell'
 import { loadSettings, saveSettings } from '@/lib/settings'
-import { Trip, CardSetting, DEFAULT_SETTINGS } from '@/lib/types'
-import { today } from '@/lib/utils'
+import { Trip, CardSetting, Currency, DEFAULT_SETTINGS } from '@/lib/types'
+import { today, CURRENCIES, currencySymbol } from '@/lib/utils'
 import { pct } from '@/lib/currency'
+
+// Starting point for a newly non-TWD trip's exchange rate — not authoritative,
+// just a reasonable default the user overwrites when it matters.
+const DEFAULT_EXCHANGE_RATE = 0.22
 
 export default function SettingsPage() {
   const router = useRouter()
   const [s, setS] = useState(loadSettings())
   const [saved, setSaved] = useState(false)
   const [newPerson, setNewPerson] = useState('')
-  const [rateText, setRateText] = useState(String(s.exchangeRateJPYtoTWD))
   const backupRef = useRef<HTMLInputElement>(null)
 
   function handleExportBackup() {
@@ -34,8 +37,8 @@ export default function SettingsPage() {
         const data = JSON.parse(e.target?.result as string)
         if (!Array.isArray(data.trips) || !Array.isArray(data.people) || !data.trips[0]?.id)
           throw new Error('格式錯誤')
-        if (typeof data.exchangeRateJPYtoTWD !== 'number' || data.exchangeRateJPYtoTWD <= 0)
-          data.exchangeRateJPYtoTWD = DEFAULT_SETTINGS.exchangeRateJPYtoTWD
+        // Field-level normalization (currency/exchangeRate/budget defaults for older
+        // backups) happens in loadSettings()'s migration, which runs on the reload below.
         saveSettings({ ...DEFAULT_SETTINGS, ...data })
         if (confirm('還原成功，重新整理頁面套用設定？')) window.location.reload()
       } catch {
@@ -55,12 +58,29 @@ export default function SettingsPage() {
     setS(prev => ({ ...prev, trips: prev.trips.map(t => t.id === id ? { ...t, ...patch } : t) }))
     setSaved(false)
   }
+  function setTripCurrency(id: string, currency: Currency) {
+    const t = s.trips.find(x => x.id === id)
+    updateTrip(id, {
+      currency,
+      // Switching to TWD: the trip's own currency is now TWD, so its "exchange rate
+      // to TWD" is definitionally 1 — no conversion, no drift.
+      // Switching away from TWD: exchangeRate was pinned at 1 while it was TWD, which
+      // is meaningless for any other currency — fall back to a sane default instead
+      // of carrying the 1 forward (1 is truthy, so `??`/`||` alone won't catch this).
+      exchangeRate: currency === 'TWD' ? 1
+        : (t?.currency === 'TWD' || !t?.exchangeRate) ? DEFAULT_EXCHANGE_RATE : t.exchangeRate,
+    })
+  }
   function addTrip() {
     const id = 'trip-' + Date.now()
     const last = s.trips[s.trips.length - 1]
     setS(prev => ({
       ...prev,
-      trips: [...prev.trips, { id, name: '新旅程', startDate: last?.startDate ?? today(), tripDays: 5, budgetJPY: 100000 }],
+      trips: [...prev.trips, {
+        id, name: '新旅程', startDate: last?.startDate ?? today(), tripDays: 5,
+        budget: 100000, currency: 'JPY',
+        exchangeRate: (last && last.currency !== 'TWD' && last.exchangeRate) ? last.exchangeRate : DEFAULT_EXCHANGE_RATE,
+      }],
       activeTripId: id,
     }))
     setSaved(false)
@@ -110,12 +130,12 @@ export default function SettingsPage() {
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    const exchangeRateJPYtoTWD = Math.max(0.001, parseFloat(rateText) || 0.001)
     const trips = s.trips.map(t => ({
       ...t,
       name: t.name.trim() || '旅程',
       tripDays: Math.min(60, Math.max(1, t.tripDays || 1)),
-      budgetJPY: Math.max(0, t.budgetJPY || 0),
+      budget: Math.max(0, t.budget || 0),
+      exchangeRate: t.currency === 'TWD' ? 1 : Math.max(0.001, t.exchangeRate || 0.001),
     }))
     const cardSettings = s.cardSettings.map(c => ({
       ...c,
@@ -123,9 +143,8 @@ export default function SettingsPage() {
       feeRate: Math.max(0, c.feeRate || 0),
       cashbackRate: Math.max(0, c.cashbackRate || 0),
     }))
-    const final = { ...s, exchangeRateJPYtoTWD, trips, cardSettings }
+    const final = { ...s, trips, cardSettings }
     setS(final)
-    setRateText(String(exchangeRateJPYtoTWD))
     saveSettings(final)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
@@ -137,13 +156,14 @@ export default function SettingsPage() {
 
         {/* Trips */}
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 space-y-4">
-          <h2 className="text-sm font-semibold text-gray-700">🧳 旅程</h2>
+          <h2 className="text-sm font-semibold text-gray-700">🧳 旅程 / 帳本</h2>
           <p className="text-xs text-gray-400 -mt-2">
-            每個旅程用日期範圍區隔，總覽 / 紀錄 / 統計只顯示「目前旅程」範圍內的消費。
+            每個旅程用日期範圍區隔，總覽 / 紀錄 / 統計只顯示「目前旅程」範圍內的消費。也可以當作每月固定帳本使用（例如「2026年8月生活帳」）。
           </p>
 
           {s.trips.map(t => {
             const active = t.id === s.activeTripId
+            const isTWD = t.currency === 'TWD'
             return (
               <div key={t.id} className={`rounded-xl border-2 p-3 space-y-3 ${active ? 'border-red-300 bg-red-50/40' : 'border-gray-100'}`}>
                 <div className="flex items-center gap-2">
@@ -175,13 +195,33 @@ export default function SettingsPage() {
                       className="input" />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="label">幣別</label>
+                    <select value={t.currency} onChange={e => setTripCurrency(t.id, e.target.value as Currency)}
+                      className="input">
+                      {CURRENCIES.map(c => (
+                        <option key={c.code} value={c.code}>{c.code}（{c.symbol}）</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">匯率（→ TWD）</label>
+                    <input type="number" inputMode="decimal" step="0.001" min="0.001"
+                      value={isTWD ? 1 : (t.exchangeRate || '')}
+                      disabled={isTWD}
+                      onChange={e => updateTrip(t.id, { exchangeRate: parseFloat(e.target.value) || 0 })}
+                      className="input disabled:bg-gray-50 disabled:text-gray-400" />
+                  </div>
+                </div>
+                {isTWD && <p className="-mt-1 text-xs text-gray-400">本幣記帳，無須換算</p>}
                 <div>
-                  <label className="label">預算（JPY）</label>
+                  <label className="label">預算（{t.currency}）</label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">¥</span>
-                    <input type="number" inputMode="numeric" min="0" value={t.budgetJPY || ''}
-                      onChange={e => updateTrip(t.id, { budgetJPY: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
-                      className="input pl-7" />
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">{currencySymbol(t.currency)}</span>
+                    <input type="number" inputMode="numeric" min="0" value={t.budget || ''}
+                      onChange={e => updateTrip(t.id, { budget: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
+                      className="input pl-9" />
                   </div>
                 </div>
               </div>
@@ -192,19 +232,6 @@ export default function SettingsPage() {
             className="w-full rounded-xl border-2 border-dashed border-gray-200 py-2.5 text-sm font-semibold text-gray-500 hover:border-gray-300 transition">
             + 新增旅程
           </button>
-        </section>
-
-        {/* Exchange rate */}
-        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 space-y-4">
-          <h2 className="text-sm font-semibold text-gray-700">💱 匯率</h2>
-          <div>
-            <label className="label">1 JPY = ? TWD</label>
-            <input type="number" inputMode="decimal" step="0.001" min="0.001" value={rateText}
-              onChange={e => { setRateText(e.target.value); setSaved(false) }} className="input" />
-            <p className="mt-1 text-xs text-gray-400">
-              目前設定：¥100 ≈ NT${((parseFloat(rateText) || 0) * 100).toFixed(1)}
-            </p>
-          </div>
         </section>
 
         {/* Credit cards */}

@@ -32,6 +32,26 @@ export function loadSettings(): Settings {
       delete raw.budgetJPY
     }
 
+    // Pre-multi-currency data had one global JPY→TWD rate — reuse it as the
+    // fallback exchangeRate for any trip that doesn't have its own yet.
+    const legacyGlobalRate: number =
+      typeof raw.exchangeRateJPYtoTWD === 'number'
+        ? raw.exchangeRateJPYtoTWD
+        : DEFAULT_SETTINGS.trips[0].exchangeRate
+
+    // Migrate each trip to the multi-currency shape: budgetJPY → budget,
+    // default currency/exchangeRate for any trip created before this feature.
+    raw.trips = (raw.trips as Array<Record<string, unknown>>).map(t => {
+      const budget = typeof t.budget === 'number' ? t.budget
+        : typeof t.budgetJPY === 'number' ? t.budgetJPY : 150000
+      const currency = typeof t.currency === 'string' ? t.currency : 'JPY'
+      const exchangeRate = typeof t.exchangeRate === 'number' ? t.exchangeRate : legacyGlobalRate
+      const migrated: Record<string, unknown> = { ...t, budget, currency, exchangeRate }
+      delete migrated.budgetJPY
+      return migrated
+    })
+    delete raw.exchangeRateJPYtoTWD
+
     return { ...DEFAULT_SETTINGS, ...raw }
   } catch {
     return DEFAULT_SETTINGS

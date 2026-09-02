@@ -7,8 +7,8 @@ import ExpenseForm from '../components/expenses/ExpenseForm'
 import { OcrResult, Expense } from '@/lib/types'
 import { addExpense } from '@/lib/gas'
 import { invalidateExpensesCache } from '@/lib/useExpenses'
-import { compressImage, fetchWithTimeout, formatJPY, today } from '@/lib/utils'
-import { loadSettings } from '@/lib/settings'
+import { compressImage, fetchWithTimeout, formatAmount, today } from '@/lib/utils'
+import { loadSettings, getActiveTrip } from '@/lib/settings'
 import { savePhoto } from '@/lib/photoStore'
 
 type Step = 'pick' | 'confirm' | 'error'
@@ -51,14 +51,16 @@ export default function ScanPage() {
       ])
       setPendingPhoto(`data:image/jpeg;base64,${storeBase64}`)
 
-      const accessCode = loadSettings().accessCode
+      const settings = loadSettings()
+      const trip = getActiveTrip(settings)
       const res = await fetchWithTimeout('/api/ocr', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(accessCode ? { 'x-access-code': accessCode } : {}),
+          ...(settings.accessCode ? { 'x-access-code': settings.accessCode } : {}),
         },
-        body: JSON.stringify({ imageBase64: base64, mimeType, localDate: today() }),
+        // currency: tells the OCR prompt which currency to read the receipt's total as.
+        body: JSON.stringify({ imageBase64: base64, mimeType, localDate: today(), currency: trip.currency }),
       }, 25000)
       const data = await res.json()
       if (!res.ok || data.error) throw new Error(data.error ?? 'OCR failed')
@@ -77,14 +79,14 @@ export default function ScanPage() {
       try { await savePhoto(expense.id, pendingPhoto) } catch {}
     }
     invalidateExpensesCache()
-    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatJPY(expense.amountJPY)}`) } catch {}
+    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatAmount(expense.amountJPY, expense.currency)}`) } catch {}
     router.push('/')
   }
 
   async function handleManualSave(expense: Expense) {
     await addExpense(expense)
     invalidateExpensesCache()
-    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatJPY(expense.amountJPY)}`) } catch {}
+    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatAmount(expense.amountJPY, expense.currency)}`) } catch {}
     router.push('/')
   }
 

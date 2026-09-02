@@ -2,7 +2,7 @@
 
 import { forwardRef } from 'react'
 import { TripRecap } from '@/lib/shareData'
-import { formatJPY, formatDate } from '@/lib/utils'
+import { formatAmount, formatDate } from '@/lib/utils'
 
 interface Props {
   recap: TripRecap
@@ -39,8 +39,10 @@ const RecapCard = forwardRef<HTMLDivElement, Props>(function RecapCard({ recap, 
         {/* Hero total */}
         <div className="mt-5">
           <p className="text-xs uppercase tracking-widest opacity-70">總花費</p>
-          <p className="text-5xl font-black leading-none" style={numFont}>{formatJPY(recap.total)}</p>
-          <p className="mt-1 text-sm opacity-80" style={numFont}>≈ NT${recap.totalTWD.toLocaleString()}</p>
+          <p className="text-5xl font-black leading-none" style={numFont}>{formatAmount(recap.total, recap.currency)}</p>
+          {recap.currency !== 'TWD' && (
+            <p className="mt-1 text-sm opacity-80" style={numFont}>≈ {formatAmount(recap.totalTWD, 'TWD')}</p>
+          )}
         </div>
 
         {/* Quick stats */}
@@ -48,7 +50,7 @@ const RecapCard = forwardRef<HTMLDivElement, Props>(function RecapCard({ recap, 
           {[
             { label: '天數', value: `${recap.days}`, unit: '天' },
             { label: '筆數', value: `${recap.count}`, unit: '筆' },
-            { label: '日均', value: formatJPY(recap.dailyAvg).replace('¥', '¥'), unit: '' },
+            { label: '日均', value: formatAmount(recap.dailyAvg, recap.currency), unit: '' },
           ].map(s => (
             <div key={s.label} className="rounded-xl bg-white/10 px-2 py-2.5 text-center backdrop-blur-sm">
               <p className="text-[10px] opacity-70">{s.label}</p>
@@ -63,10 +65,10 @@ const RecapCard = forwardRef<HTMLDivElement, Props>(function RecapCard({ recap, 
             <Row icon={recap.topCategory.emoji} label="最愛類別" value={`${recap.topCategory.name} ${recap.topCategory.pct}%`} />
           )}
           {recap.biggestDay && (
-            <Row icon="🔥" label="最敗家的一天" value={`${formatDate(recap.biggestDay.date)}　${formatJPY(recap.biggestDay.amount)}`} />
+            <Row icon="🔥" label="最敗家的一天" value={`${formatDate(recap.biggestDay.date)}　${formatAmount(recap.biggestDay.amount, recap.currency)}`} />
           )}
           {recap.biggestItem && (
-            <Row icon="💸" label="最貴一筆" value={`${recap.biggestItem.name}　${formatJPY(recap.biggestItem.amount)}`} />
+            <Row icon="💸" label="最貴一筆" value={`${recap.biggestItem.name}　${formatAmount(recap.biggestItem.amount, recap.currency)}`} />
           )}
         </div>
 

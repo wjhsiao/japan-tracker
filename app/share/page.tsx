@@ -28,6 +28,7 @@ function ShareInner() {
   const date = params.get('date') || today()
   const { expenses, loading } = useExpenses()
   const settings = loadSettings()
+  const trip = getActiveTrip(settings)
   const cardRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -74,10 +75,10 @@ function ShareInner() {
   }, [theme, fields, weatherOn, mainCharacter])
 
   // Day-number within the active trip (0 if date is outside the trip)
-  const dayNumber = useMemo(() => {
-    const trip = getActiveTrip(settings)
-    return isInTrip(date, trip) ? daysBetween(trip.startDate, date) + 1 : 0
-  }, [settings, date])
+  const dayNumber = useMemo(
+    () => isInTrip(date, trip) ? daysBetween(trip.startDate, date) + 1 : 0,
+    [trip, date]
+  )
 
   // Compose the weather string and merge into fields
   const effectiveFields: ShareFields = {
@@ -93,8 +94,8 @@ function ShareInner() {
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl) }, [photoUrl])
 
   const data = useMemo(
-    () => buildShareData(expenses, date, settings),
-    [expenses, date, settings]
+    () => buildShareData(expenses, date, trip),
+    [expenses, date, trip]
   )
 
   async function pickPhoto(file: File) {

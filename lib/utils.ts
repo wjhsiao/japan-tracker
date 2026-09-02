@@ -1,7 +1,40 @@
-export function formatJPY(amount: number): string {
-  return `¥${Math.round(amount).toLocaleString('en-US')}`
+import type { Currency, CurrencyInfo } from './types'
+
+/**
+ * Symbol + decimal precision per currency. Lives here (not in types.ts) because
+ * types.ts imports `today` (a value) from this file — putting a value export back
+ * the other way would create a circular import.
+ */
+export const CURRENCIES: CurrencyInfo[] = [
+  { code: 'JPY', symbol: '¥', decimals: 0 },
+  { code: 'TWD', symbol: 'NT$', decimals: 0 },
+  { code: 'KRW', symbol: '₩', decimals: 0 },
+  { code: 'USD', symbol: '$', decimals: 2 },
+  { code: 'EUR', symbol: '€', decimals: 2 },
+]
+
+function currencyInfo(currency: Currency): CurrencyInfo {
+  return CURRENCIES.find(c => c.code === currency) ?? CURRENCIES[0]
 }
 
+/** Display symbol for a currency, e.g. currencySymbol('TWD') → "NT$". */
+export function currencySymbol(currency: Currency): string {
+  return currencyInfo(currency).symbol
+}
+
+/** Format an amount in its own currency, e.g. formatAmount(1000, 'JPY') → "¥1,000". */
+export function formatAmount(amount: number, currency: Currency): string {
+  const { symbol, decimals } = currencyInfo(currency)
+  const n = decimals === 0 ? Math.round(amount) : amount
+  return `${symbol}${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
+}
+
+/** @deprecated use formatAmount(amount, 'JPY') */
+export function formatJPY(amount: number): string {
+  return formatAmount(amount, 'JPY')
+}
+
+/** @deprecated use formatAmount(amount, 'TWD') on a stored TWD value (e.g. baseAmountTWD) — avoids exchange-rate drift */
 export function formatTWD(amountJPY: number, rate: number): string {
   // Round directly to an integer in one pass — rounding to 2 decimals first
   // (as convertAmount's baseAmountTWD does) and then to an integer here would
@@ -65,6 +98,12 @@ export function groupByDate<T extends { date: string; createdAt?: string }>(item
   return map
 }
 
+/**
+ * Sum expenses' `amountJPY` field. Safe as long as every item belongs to the same
+ * trip (same currency) — true everywhere this is called, since callers always
+ * pre-filter with expensesInTrip() first. Kept under the legacy name; see the
+ * field comment on Expense.amountJPY in lib/types.ts.
+ */
 export function sumJPY<T extends { amountJPY: number }>(items: T[]): number {
   return items.reduce((s, e) => s + e.amountJPY, 0)
 }

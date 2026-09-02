@@ -19,9 +19,11 @@ const LEGACY_COLUMNS = [
 
 // Dual-currency + credit-card fields (added later) — appended to any
 // pre-existing sheet's header on first access so old spreadsheets self-heal.
+// 'currency' (added with multi-currency support) records which currency
+// amountJPY is denominated in for that row — 'JPY' for any pre-existing row.
 const NEW_COLUMNS = [
   'inputAmount', 'inputCurrency', 'exchangeRateUsed', 'baseAmountTWD',
-  'cardId', 'cardFeeRate', 'cardCashbackRate', 'totalBaseAmountTWD'
+  'cardId', 'cardFeeRate', 'cardCashbackRate', 'totalBaseAmountTWD', 'currency'
 ]
 
 const NUMERIC_COLUMNS = [

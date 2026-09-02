@@ -7,7 +7,8 @@ import CategoryBadge from './components/expenses/CategoryBadge'
 import { Settings } from '@/lib/types'
 import { loadSettings, saveSettings, getActiveTrip, expensesInTrip, tripEndDate } from '@/lib/settings'
 import { useExpenses } from '@/lib/useExpenses'
-import { formatJPY, formatTWD, formatDate, sumJPY, today, daysBetween, prettyRange } from '@/lib/utils'
+import { formatAmount, formatDate, sumJPY, today, daysBetween, prettyRange } from '@/lib/utils'
+import { sumTWD } from '@/lib/currency'
 
 export default function Dashboard() {
   const { expenses, loading, error, refresh } = useExpenses()
@@ -29,20 +30,26 @@ export default function Dashboard() {
   if (!settings) return null
 
   const trip = getActiveTrip(settings)
+  const isTWDTrip = trip.currency === 'TWD'
   const tripExpenses = expensesInTrip(expenses, trip)
 
   const todayStr = today()
   const todayExpenses = tripExpenses.filter(e => e.date === todayStr)
   const todayTotal = sumJPY(todayExpenses)
   const tripTotal = sumJPY(tripExpenses)
-  const remaining = trip.budgetJPY - tripTotal
-  const pct = trip.budgetJPY > 0 ? Math.min((tripTotal / trip.budgetJPY) * 100, 100) : 0
+  const remaining = trip.budget - tripTotal
+  const pct = trip.budget > 0 ? Math.min((tripTotal / trip.budget) * 100, 100) : 0
   const overBudget = remaining < 0
 
   const elapsed = Math.min(Math.max(daysBetween(trip.startDate, todayStr) + 1, 1), trip.tripDays)
   const daysLeft = Math.max(0, trip.tripDays - elapsed)
   const dailyAvg = elapsed > 0 ? tripTotal / elapsed : 0
   const dailyBudget = daysLeft > 0 ? remaining / daysLeft : 0
+  // dailyAvg is an average of historical spend → derive its TWD side from the drift-free
+  // sum. dailyBudget is a live projection (budget minus spend so far), not a historical
+  // record, so a live rate conversion is the correct (and only available) TWD figure.
+  const dailyAvgTWD = elapsed > 0 ? sumTWD(tripExpenses, trip.exchangeRate) / elapsed : 0
+  const dailyBudgetTWD = dailyBudget * trip.exchangeRate
 
   const recent = [...tripExpenses]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -105,8 +112,10 @@ export default function Dashboard() {
               </Link>
             )}
           </div>
-          <p className="mt-1 text-4xl font-bold text-gray-900">{formatJPY(todayTotal)}</p>
-          <p className="mt-0.5 text-sm text-gray-400">{formatTWD(todayTotal, settings.exchangeRateJPYtoTWD)}</p>
+          <p className="mt-1 text-4xl font-bold text-gray-900">{formatAmount(todayTotal, trip.currency)}</p>
+          {!isTWDTrip && (
+            <p className="mt-0.5 text-sm text-gray-400">{formatAmount(sumTWD(todayExpenses, trip.exchangeRate), 'TWD')}</p>
+          )}
           <p className="mt-2 text-xs text-gray-400">{todayExpenses.length} 筆消費 · {formatDate(todayStr)}</p>
         </div>
 
@@ -115,12 +124,14 @@ export default function Dashboard() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">旅遊總花費</p>
-              <p className="mt-0.5 text-2xl font-bold text-gray-900">{formatJPY(tripTotal)}</p>
-              <p className="text-xs text-gray-400">{formatTWD(tripTotal, settings.exchangeRateJPYtoTWD)}</p>
+              <p className="mt-0.5 text-2xl font-bold text-gray-900">{formatAmount(tripTotal, trip.currency)}</p>
+              {!isTWDTrip && (
+                <p className="text-xs text-gray-400">{formatAmount(sumTWD(tripExpenses, trip.exchangeRate), 'TWD')}</p>
+              )}
             </div>
             <div className="text-right">
               <p className="text-sm font-medium text-gray-500">預算</p>
-              <p className="text-lg font-semibold text-gray-700">{formatJPY(trip.budgetJPY)}</p>
+              <p className="text-lg font-semibold text-gray-700">{formatAmount(trip.budget, trip.currency)}</p>
             </div>
           </div>
           <div className="mt-3">
@@ -135,7 +146,7 @@ export default function Dashboard() {
                 {overBudget ? '超支' : '剩餘預算'} · {pct.toFixed(0)}% 已用
               </span>
               <span className={`text-sm font-bold ${overBudget ? 'text-red-600' : 'text-gray-900'}`}>
-                {overBudget ? '+' : ''}{formatJPY(Math.abs(remaining))}
+                {overBudget ? '+' : ''}{formatAmount(Math.abs(remaining), trip.currency)}
               </span>
             </div>
           </div>
@@ -145,8 +156,8 @@ export default function Dashboard() {
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: '旅遊天數', value: `第 ${elapsed} 天`, sub: `剩 ${daysLeft} 天` },
-            { label: '日均消費', value: formatJPY(dailyAvg), sub: formatTWD(dailyAvg, settings.exchangeRateJPYtoTWD) },
-            { label: '每日預算', value: daysLeft > 0 ? formatJPY(dailyBudget) : '-', sub: daysLeft > 0 ? formatTWD(dailyBudget, settings.exchangeRateJPYtoTWD) : '' },
+            { label: '日均消費', value: formatAmount(dailyAvg, trip.currency), sub: isTWDTrip ? '' : formatAmount(dailyAvgTWD, 'TWD') },
+            { label: '每日預算', value: daysLeft > 0 ? formatAmount(dailyBudget, trip.currency) : '-', sub: daysLeft > 0 && !isTWDTrip ? formatAmount(dailyBudgetTWD, 'TWD') : '' },
           ].map(({ label, value, sub }) => (
             <div key={label} className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-gray-100">
               <p className="text-xs text-gray-500">{label}</p>
@@ -205,7 +216,7 @@ export default function Dashboard() {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-semibold text-gray-900">{formatJPY(e.amountJPY)}</p>
+                    <p className="font-semibold text-gray-900">{formatAmount(e.amountJPY, e.currency ?? trip.currency)}</p>
                     <p className="text-xs text-gray-400">{formatDate(e.date)}</p>
                   </div>
                 </div>

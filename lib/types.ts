@@ -11,11 +11,25 @@ export type Category =
   | '藥品'
   | '其他'
 
-export type PaymentMethod = '現金' | '信用卡' | 'Suica' | 'PayPay' | '其他'
+export type PaymentMethod =
+  | '現金' | '信用卡' | 'Suica' | 'PayPay'
+  | 'LINE Pay' | '街口支付' | '悠遊卡'
+  | '其他'
 
 export type TaxType = '内税' | '外税' | '免税'
 
-export type Currency = 'JPY' | 'TWD'
+export type Currency = 'JPY' | 'TWD' | 'KRW' | 'USD' | 'EUR'
+
+/**
+ * Display symbol + decimal precision per currency (0 for zero-decimal currencies).
+ * Type only — the runtime CURRENCIES array lives in lib/utils.ts to avoid a circular
+ * import (this file imports the value `today` from utils.ts).
+ */
+export interface CurrencyInfo {
+  code: Currency
+  symbol: string
+  decimals: number
+}
 
 /** A credit card's overseas-transaction fee and cashback rates (e.g. 0.015 = 1.5%). */
 export interface CardSetting {
@@ -45,8 +59,14 @@ export interface Expense {
   storeName: string
   storeNameJa: string
   items: ExpenseItem[]
-  /** Always the JPY-equivalent total — authoritative for budgets/sums/GAS export regardless of input currency. */
+  /**
+   * Amount in the owning trip's currency — authoritative for budgets/sums/GAS export.
+   * Field name is legacy (kept for GAS schema compatibility); for a TWD trip this holds TWD, etc.
+   * See `currency` below for which unit this actually is.
+   */
   amountJPY: number
+  /** Which currency `amountJPY` is denominated in — snapshot of the owning trip's currency at save time. */
+  currency: Currency
   category: Category
   paymentMethod: PaymentMethod
   paidBy: string
@@ -55,9 +75,9 @@ export interface Expense {
   /** Raw amount as typed by the user, in inputCurrency (dual-currency input) */
   inputAmount?: number
   inputCurrency?: Currency
-  /** JPY→TWD rate applied at save time */
+  /** Trip-currency→TWD rate applied at save time */
   exchangeRateUsed?: number
-  /** Converted TWD amount (main currency) */
+  /** Converted TWD amount at save time — used for display so historical amounts don't drift when the rate later changes. */
   baseAmountTWD?: number
   /** Credit card used, if paymentMethod === '信用卡' */
   cardId?: string
@@ -83,11 +103,15 @@ export interface Trip {
   name: string
   startDate: string
   tripDays: number
-  budgetJPY: number
+  /** Budget in this trip's own currency (see `currency`). */
+  budget: number
+  /** This trip's主幣別 — expenses recorded under it are stored in this currency. */
+  currency: Currency
+  /** currency → TWD rate. 1 when currency is already TWD. */
+  exchangeRate: number
 }
 
 export interface Settings {
-  exchangeRateJPYtoTWD: number
   /** List of payers (replaces person1Name / person2Name) */
   people: string[]
   /** Access code typed by user; sent as x-access-code header to protected APIs */
@@ -114,15 +138,20 @@ export const CATEGORIES: { value: Category; emoji: string; color: string }[] = [
   { value: '其他',      emoji: '📝', color: 'bg-gray-100 text-gray-700 border-gray-200' },
 ]
 
-export const PAYMENT_METHODS: PaymentMethod[] = ['現金', '信用卡', 'PayPay', 'Suica', '其他']
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  '現金', '信用卡', 'PayPay', 'Suica', 'LINE Pay', '街口支付', '悠遊卡', '其他',
+]
 
 // Color per payment method (selected state)
 export const PAYMENT_COLORS: Record<PaymentMethod, string> = {
-  現金:   'bg-green-100 text-green-700 border-green-200',
-  信用卡: 'bg-blue-100 text-blue-700 border-blue-200',
-  PayPay: 'bg-red-100 text-red-700 border-red-200',
-  Suica:  'bg-cyan-100 text-cyan-700 border-cyan-200',
-  其他:   'bg-gray-100 text-gray-700 border-gray-200',
+  現金:     'bg-green-100 text-green-700 border-green-200',
+  信用卡:   'bg-blue-100 text-blue-700 border-blue-200',
+  PayPay:   'bg-red-100 text-red-700 border-red-200',
+  Suica:    'bg-cyan-100 text-cyan-700 border-cyan-200',
+  'LINE Pay': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  街口支付:  'bg-orange-100 text-orange-700 border-orange-200',
+  悠遊卡:   'bg-teal-100 text-teal-700 border-teal-200',
+  其他:     'bg-gray-100 text-gray-700 border-gray-200',
 }
 
 export const DEFAULT_CARD_SETTINGS: CardSetting[] = [
@@ -145,11 +174,13 @@ export interface PriceCheck {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  exchangeRateJPYtoTWD: 0.22,
   people: ['Person 1', 'Person 2'],
   accessCode: '',
   trips: [
-    { id: DEFAULT_TRIP_ID, name: '我的旅程', startDate: today(), tripDays: 7, budgetJPY: 150000 },
+    {
+      id: DEFAULT_TRIP_ID, name: '我的旅程', startDate: today(), tripDays: 7,
+      budget: 150000, currency: 'JPY', exchangeRate: 0.22,
+    },
   ],
   activeTripId: DEFAULT_TRIP_ID,
   cardSettings: DEFAULT_CARD_SETTINGS,

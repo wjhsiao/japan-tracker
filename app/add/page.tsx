@@ -6,7 +6,7 @@ import ExpenseForm from '../components/expenses/ExpenseForm'
 import { addExpense } from '@/lib/gas'
 import { invalidateExpensesCache } from '@/lib/useExpenses'
 import { Expense } from '@/lib/types'
-import { formatJPY } from '@/lib/utils'
+import { formatAmount } from '@/lib/utils'
 
 export default function AddPage() {
   const router = useRouter()
@@ -14,7 +14,7 @@ export default function AddPage() {
   async function handleSave(expense: Expense) {
     await addExpense(expense)
     invalidateExpensesCache()
-    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatJPY(expense.amountJPY)}`) } catch {}
+    try { sessionStorage.setItem('japan-tracker:toast', `已新增 ${formatAmount(expense.amountJPY, expense.currency)}`) } catch {}
     router.push('/')
   }
 

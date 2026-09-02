@@ -7,7 +7,8 @@ import { Expense, Category, CATEGORIES } from '@/lib/types'
 import { deleteExpense, updateExpense } from '@/lib/gas'
 import { useExpenses, invalidateExpensesCache } from '@/lib/useExpenses'
 import { loadSettings, getActiveTrip, expensesInTrip } from '@/lib/settings'
-import { formatJPY, formatTWD, formatDate, groupByDate, sumJPY } from '@/lib/utils'
+import { formatAmount, formatDate, groupByDate, sumJPY } from '@/lib/utils'
+import { expenseTWD } from '@/lib/currency'
 import { getPhotoIds, deletePhoto, getPhotosByIds } from '@/lib/photoStore'
 import { exportZip } from '@/lib/exportZip'
 
@@ -25,6 +26,7 @@ export default function HistoryPage() {
   const [searchText, setSearchText] = useState('')
   const settings = loadSettings()
   const trip = getActiveTrip(settings)
+  const isTWDTrip = trip.currency === 'TWD'
 
   useEffect(() => {
     getPhotoIds().then(ids => setPhotoIds(new Set(ids))).catch(() => {})
@@ -56,7 +58,7 @@ export default function HistoryPage() {
     setExporting(true)
     try {
       const photos = await getPhotosByIds(filtered.map(e => e.id))
-      await exportZip(filtered, settings, photos)
+      await exportZip(filtered, settings, photos, trip)
     } catch (err) {
       if (!(err instanceof Error && err.name === 'AbortError')) {
         alert('匯出失敗：' + String(err))
@@ -192,7 +194,7 @@ export default function HistoryPage() {
             <section key={date}>
               <div className="mb-1 flex items-center justify-between px-1">
                 <p className="text-xs font-semibold text-gray-500">{formatDate(date)}</p>
-                <p className="text-xs font-semibold text-gray-700">{formatJPY(sumJPY(dayExp))}</p>
+                <p className="text-xs font-semibold text-gray-700">{formatAmount(sumJPY(dayExp), trip.currency)}</p>
               </div>
               <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 divide-y divide-gray-50">
                 {dayExp.map(e => {
@@ -211,8 +213,11 @@ export default function HistoryPage() {
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="text-sm font-semibold text-gray-900">{formatJPY(e.amountJPY)}</p>
-                        <p className="text-xs text-gray-400">{formatTWD(e.amountJPY, settings.exchangeRateJPYtoTWD)}</p>
+                        <p className="text-sm font-semibold text-gray-900">{formatAmount(e.amountJPY, e.currency ?? trip.currency)}</p>
+                        {/* Uses the TWD value stored at save time — doesn't drift if the rate is changed later. */}
+                        {!isTWDTrip && (
+                          <p className="text-xs text-gray-400">{formatAmount(expenseTWD(e, trip.exchangeRate), 'TWD')}</p>
+                        )}
                       </div>
                       <svg className="h-4 w-4 text-gray-200 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
@@ -250,8 +255,10 @@ export default function HistoryPage() {
               )}
 
               <div className="flex items-baseline gap-2 mb-4">
-                <p className="text-2xl font-bold text-gray-900">{formatJPY(selectedExpense.amountJPY)}</p>
-                <p className="text-sm text-gray-400">{formatTWD(selectedExpense.amountJPY, settings.exchangeRateJPYtoTWD)}</p>
+                <p className="text-2xl font-bold text-gray-900">{formatAmount(selectedExpense.amountJPY, selectedExpense.currency ?? trip.currency)}</p>
+                {!isTWDTrip && (
+                  <p className="text-sm text-gray-400">{formatAmount(expenseTWD(selectedExpense, trip.exchangeRate), 'TWD')}</p>
+                )}
               </div>
 
               <div className="space-y-1.5 mb-4 bg-gray-50 rounded-xl px-4 py-3">
