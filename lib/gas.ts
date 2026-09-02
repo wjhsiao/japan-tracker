@@ -18,7 +18,10 @@ function authHeaders(): Record<string, string> {
 export async function fetchExpenses(): Promise<Expense[]> {
   const res = await fetchWithTimeout(BASE, { cache: 'no-store', headers: { ...authHeaders() } })
   if (res.status === 401) throw new Error('存取密碼錯誤或未設定，請至設定頁輸入')
-  if (!res.ok) throw new Error('Failed to fetch expenses')
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error((body as { error?: string }).error || 'Failed to fetch expenses')
+  }
   const data = await res.json()
   if (!Array.isArray(data)) return []
   // Normalize date to YYYY-MM-DD — Google Sheets may return it as a full ISO

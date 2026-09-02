@@ -30,7 +30,17 @@ export async function GET(req: NextRequest) {
     const url = `${GAS_URL}?token=${encodeURIComponent(GAS_TOKEN)}`
     const res = await fetchWithTimeout(url, { cache: 'no-store', redirect: 'follow' })
     const data = await res.json()
-    return Response.json(Array.isArray(data) ? data : [])
+    // GAS always replies HTTP 200 — a failure (e.g. token mismatch) comes back as
+    // { error: '...' }, not an array. Surface that as a real error instead of
+    // silently turning it into an empty list, which would look identical to
+    // "no expenses yet" and hide a broken GAS connection from the user.
+    if (!Array.isArray(data)) {
+      const message = (data && typeof data === 'object' && 'error' in data)
+        ? String((data as { error: unknown }).error)
+        : 'GAS returned an unexpected response'
+      return Response.json({ error: message }, { status: 502 })
+    }
+    return Response.json(data)
   } catch (err) {
     return Response.json({ error: String(err) }, { status: 502 })
   }
