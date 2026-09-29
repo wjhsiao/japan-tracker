@@ -77,16 +77,22 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON)
 }
 
-function verifyToken(body) {
-  return body && body.token === TOKEN
+// Fail closed: if GAS_SECRET_TOKEN is not configured (TOKEN === ''), reject every
+// request — otherwise an explicit empty token ("?token=" / "token":"") would match.
+function isAuthorized(token) {
+  return TOKEN !== '' && token === TOKEN
 }
 
-// ─── GET — return all expenses (no token required for reads) ─────────────────
+function verifyToken(body) {
+  return !!body && isAuthorized(body.token)
+}
+
+// ─── GET — return all expenses (token required) ──────────────────────────────
 
 function doGet(e) {
   // Require token for reads too — prevents anyone with the public URL from
   // scraping all expense data.
-  if (!e || !e.parameter || e.parameter.token !== TOKEN) {
+  if (!e || !e.parameter || !isAuthorized(e.parameter.token)) {
     return jsonResponse({ error: 'Unauthorized' })
   }
   const { sheet } = getSheet()
