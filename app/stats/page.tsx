@@ -163,9 +163,9 @@ export default function StatsPage() {
                   const label = new Date(date + 'T00:00:00').toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })
                   return (
                     <div key={date} className="flex flex-1 flex-col items-center gap-1">
-                      <p className="text-xs text-gray-600 font-medium" style={{ fontSize: '10px' }}>{Math.round(dt).toLocaleString('en-US')}</p>
+                      <p className="text-xs text-gray-600 font-medium" style={{ fontSize: '12px' }}>{Math.round(dt).toLocaleString('en-US')}</p>
                       <div className="w-full rounded-t-md bg-red-400" style={{ height: `${Math.max(heightPct, 4)}%` }} />
-                      <p className="text-center text-gray-400" style={{ fontSize: '9px' }}>{label}</p>
+                      <p className="text-center text-gray-400" style={{ fontSize: '11px' }}>{label}</p>
                     </div>
                   )
                 })}
