@@ -6,7 +6,7 @@ import { exportCard } from '@/lib/shareExport'
 import PageShell from '../components/layout/PageShell'
 import ShareCard from '../components/share/ShareCard'
 import { useExpenses } from '@/lib/useExpenses'
-import { loadSettings, getActiveTrip, isInTrip } from '@/lib/settings'
+import { loadSettings, getActiveTrip, isInTrip, viewPayer } from '@/lib/settings'
 import { buildShareData, ShareTheme, ShareFields, DEFAULT_SHARE_FIELDS } from '@/lib/shareData'
 import { today, compressImage, daysBetween } from '@/lib/utils'
 
@@ -93,9 +93,10 @@ function ShareInner() {
   // Revoke object URLs to avoid leaks
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl) }, [photoUrl])
 
+  const payer = viewPayer(settings)
   const data = useMemo(
-    () => buildShareData(expenses, date, trip),
-    [expenses, date, trip]
+    () => buildShareData(expenses, date, trip, payer),
+    [expenses, date, trip, payer]
   )
 
   async function pickPhoto(file: File) {

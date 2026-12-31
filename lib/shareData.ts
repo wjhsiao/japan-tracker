@@ -57,8 +57,8 @@ const CAT_BAR = [
   'bg-purple-400', 'bg-rose-400', 'bg-green-400', 'bg-indigo-400', 'bg-gray-400',
 ]
 
-export function buildTripRecap(expenses: Expense[], trip: Trip): TripRecap {
-  const items = expensesForTrip(expenses, trip)
+export function buildTripRecap(expenses: Expense[], trip: Trip, payer?: string): TripRecap {
+  const items = expensesForTrip(expenses, trip, payer)
   const total = sumJPY(items)
   // Drift-free: sums each expense's TWD value as stored at save time, not total × today's rate.
   const totalTWD = Math.round(sumTWD(items, trip.exchangeRate))
@@ -160,9 +160,12 @@ export function metaChips(d: ShareData, f: ShareFields, dayNumber: number): stri
 export function buildShareData(
   expenses: Expense[],
   date: string,
-  trip: Trip
+  trip: Trip,
+  payer?: string
 ): ShareData {
-  const dayExpenses = expenses.filter(e => e.date === date).map(e => toTripCurrency(e, trip))
+  const dayExpenses = expenses
+    .filter(e => e.date === date && (!payer || e.paidBy === payer))
+    .map(e => toTripCurrency(e, trip))
   const totalAmount = sumJPY(dayExpenses)
   // Drift-free: sums each expense's TWD value as stored at save time.
   const totalAmountTWD = Math.round(sumTWD(dayExpenses, trip.exchangeRate))

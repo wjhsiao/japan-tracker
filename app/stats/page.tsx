@@ -5,7 +5,7 @@ import PageShell from '../components/layout/PageShell'
 import PieChart, { COLORS } from '../components/ui/PieChart'
 import { CATEGORIES, PAYMENT_METHODS } from '@/lib/types'
 import { useExpenses } from '@/lib/useExpenses'
-import { loadSettings, getActiveTrip, expensesForTrip, tripEndDate } from '@/lib/settings'
+import { loadSettings, getActiveTrip, expensesForTrip, viewPayer, tripEndDate } from '@/lib/settings'
 import { formatAmount, sumJPY, groupByDate, prettyRange } from '@/lib/utils'
 import { sumTWD } from '@/lib/currency'
 import { buildTripRecap } from '@/lib/shareData'
@@ -15,8 +15,9 @@ export default function StatsPage() {
   const settings = loadSettings()
   const trip = getActiveTrip(settings)
   const isTWDTrip = trip.currency === 'TWD'
-  const expenses = expensesForTrip(allExpenses, trip)
-  const recap = buildTripRecap(expenses, trip)
+  const payer = viewPayer(settings)
+  const expenses = expensesForTrip(allExpenses, trip, payer)
+  const recap = buildTripRecap(expenses, trip, payer)
   const period = trip.startDate ? prettyRange(trip.startDate, tripEndDate(trip)) : ''
 
   const storeFreq = new Map<string, number>()
@@ -48,7 +49,8 @@ export default function StatsPage() {
 
   const maxDaily = Math.max(...dailyTotals.map(d => d.total), 1)
 
-  const personTotals = settings.people.map(name => {
+  // In the "only mine" view the per-person breakdown is just me (the others would all read 0).
+  const personTotals = settings.people.filter(name => !payer || name === payer).map(name => {
     const items = expenses.filter(e => e.paidBy === name)
     return { name, total: sumJPY(items), totalTWD: sumTWD(items, trip.exchangeRate) }
   })
