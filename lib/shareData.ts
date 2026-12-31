@@ -1,7 +1,7 @@
 import { Expense, Trip, Currency, CATEGORIES } from './types'
 import { sumJPY } from './utils'
-import { sumTWD, expenseTWD } from './currency'
-import { expensesInTrip } from './settings'
+import { sumTWD, expenseTWD, toTripCurrency } from './currency'
+import { expensesForTrip } from './settings'
 
 export type ShareTheme =
   | 'RECURRENT_FEED'
@@ -58,7 +58,7 @@ const CAT_BAR = [
 ]
 
 export function buildTripRecap(expenses: Expense[], trip: Trip): TripRecap {
-  const items = expensesInTrip(expenses, trip)
+  const items = expensesForTrip(expenses, trip)
   const total = sumJPY(items)
   // Drift-free: sums each expense's TWD value as stored at save time, not total × today's rate.
   const totalTWD = Math.round(sumTWD(items, trip.exchangeRate))
@@ -162,7 +162,7 @@ export function buildShareData(
   date: string,
   trip: Trip
 ): ShareData {
-  const dayExpenses = expenses.filter(e => e.date === date)
+  const dayExpenses = expenses.filter(e => e.date === date).map(e => toTripCurrency(e, trip))
   const totalAmount = sumJPY(dayExpenses)
   // Drift-free: sums each expense's TWD value as stored at save time.
   const totalAmountTWD = Math.round(sumTWD(dayExpenses, trip.exchangeRate))

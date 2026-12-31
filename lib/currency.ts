@@ -59,6 +59,33 @@ export function sumTWD<T extends { amountJPY: number; baseAmountTWD?: number }>(
   return items.reduce((s, e) => s + expenseTWD(e, fallbackRate), 0)
 }
 
+/**
+ * Express an expense in the viewing trip's currency, so sums/lists never mix units.
+ *
+ * Why: `amountJPY` holds whatever currency the row was saved in (see Expense.currency).
+ * A row saved under the old single-currency app is JPY-denominated; if its date falls
+ * inside a TWD trip, adding it straight into that trip's total would add yen to dollars.
+ * Rows already in the trip's currency pass through untouched (same object), so the
+ * normal case is unchanged. Otherwise convert via the TWD value stored at save time
+ * (`baseAmountTWD`, drift-free). If that can't be determined, leave the row as is
+ * rather than invent a number.
+ */
+export function toTripCurrency<
+  T extends { amountJPY: number; currency?: Currency; baseAmountTWD?: number; exchangeRateUsed?: number }
+>(e: T, trip: { currency: Currency; exchangeRate: number }): T {
+  const from = e.currency ?? trip.currency
+  if (from === trip.currency) return e
+
+  const twd = e.baseAmountTWD
+    ?? (from === 'TWD' ? e.amountJPY : (e.exchangeRateUsed ? e.amountJPY * e.exchangeRateUsed : undefined))
+  if (twd === undefined || !Number.isFinite(twd)) return e
+
+  const amount = trip.currency === 'TWD' ? twd : (trip.exchangeRate > 0 ? twd / trip.exchangeRate : NaN)
+  if (!Number.isFinite(amount)) return e
+
+  return { ...e, amountJPY: roundToCurrency(amount, trip.currency), currency: trip.currency }
+}
+
 /** Apply a credit card's overseas fee/cashback to a TWD base amount → estimated statement total. */
 export function calcCardTotal(baseAmountTWD: number, feeRate: number, cashbackRate: number): number {
   return round2(baseAmountTWD * (1 + feeRate - cashbackRate))

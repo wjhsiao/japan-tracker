@@ -5,7 +5,7 @@ import Link from 'next/link'
 import PageShell from './components/layout/PageShell'
 import CategoryBadge from './components/expenses/CategoryBadge'
 import { Settings } from '@/lib/types'
-import { loadSettings, saveSettings, getActiveTrip, expensesInTrip, tripEndDate } from '@/lib/settings'
+import { loadSettings, saveSettings, getActiveTrip, expensesForTrip, tripEndDate } from '@/lib/settings'
 import { useExpenses } from '@/lib/useExpenses'
 import { formatAmount, formatDate, sumJPY, today, daysBetween, prettyRange } from '@/lib/utils'
 import { sumTWD } from '@/lib/currency'
@@ -31,7 +31,7 @@ export default function Dashboard() {
 
   const trip = getActiveTrip(settings)
   const isTWDTrip = trip.currency === 'TWD'
-  const tripExpenses = expensesInTrip(expenses, trip)
+  const tripExpenses = expensesForTrip(expenses, trip)
 
   const todayStr = today()
   const todayExpenses = tripExpenses.filter(e => e.date === todayStr)

@@ -1,7 +1,8 @@
 'use client'
 
-import { Settings, Trip, DEFAULT_SETTINGS, DEFAULT_TRIP_ID } from './types'
+import { Expense, Settings, Trip, DEFAULT_SETTINGS, DEFAULT_TRIP_ID } from './types'
 import { localDate } from './utils'
+import { toTripCurrency } from './currency'
 
 const KEY = 'japan-tracker:settings'
 
@@ -84,4 +85,13 @@ export function isInTrip(date: string, t: Trip): boolean {
 /** Filter expenses to a trip's date range. */
 export function expensesInTrip<T extends { date: string }>(items: T[], t: Trip): T[] {
   return items.filter(e => isInTrip(e.date, t))
+}
+
+/**
+ * The expenses to show/sum for a trip: filtered to its date range AND expressed in
+ * the trip's currency (rows saved in another currency are converted — see
+ * toTripCurrency). Use this, not expensesInTrip, anywhere amounts are displayed or added.
+ */
+export function expensesForTrip(items: Expense[], t: Trip): Expense[] {
+  return expensesInTrip(items, t).map(e => toTripCurrency(e, t))
 }

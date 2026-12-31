@@ -6,7 +6,7 @@ import ExpenseForm from '../components/expenses/ExpenseForm'
 import { Expense, Category, CATEGORIES } from '@/lib/types'
 import { deleteExpense, updateExpense } from '@/lib/gas'
 import { useExpenses, invalidateExpensesCache } from '@/lib/useExpenses'
-import { loadSettings, getActiveTrip, expensesInTrip } from '@/lib/settings'
+import { loadSettings, getActiveTrip, expensesForTrip } from '@/lib/settings'
 import { formatAmount, formatDate, groupByDate, sumJPY } from '@/lib/utils'
 import { expenseTWD } from '@/lib/currency'
 import { getPhotoIds, deletePhoto, getPhotosByIds } from '@/lib/photoStore'
@@ -76,7 +76,7 @@ export default function HistoryPage() {
     setSelectedExpense(null)
   }
 
-  const tripExpenses = expensesInTrip(expenses, trip)
+  const tripExpenses = expensesForTrip(expenses, trip)
   const filtered = tripExpenses.filter(e => {
     if (filterCat !== 'all' && e.category !== filterCat) return false
     if (filterPerson !== 'all' && e.paidBy !== filterPerson) return false

@@ -101,7 +101,7 @@ export function groupByDate<T extends { date: string; createdAt?: string }>(item
 /**
  * Sum expenses' `amountJPY` field. Safe as long as every item belongs to the same
  * trip (same currency) — true everywhere this is called, since callers always
- * pre-filter with expensesInTrip() first. Kept under the legacy name; see the
+ * pre-filter with expensesForTrip() first (which also converts mixed-currency rows). Kept under the legacy name; see the
  * field comment on Expense.amountJPY in lib/types.ts.
  */
 export function sumJPY<T extends { amountJPY: number }>(items: T[]): number {

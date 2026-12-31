@@ -5,7 +5,7 @@ import PageShell from '../components/layout/PageShell'
 import PieChart, { COLORS } from '../components/ui/PieChart'
 import { CATEGORIES, PAYMENT_METHODS } from '@/lib/types'
 import { useExpenses } from '@/lib/useExpenses'
-import { loadSettings, getActiveTrip, expensesInTrip, tripEndDate } from '@/lib/settings'
+import { loadSettings, getActiveTrip, expensesForTrip, tripEndDate } from '@/lib/settings'
 import { formatAmount, sumJPY, groupByDate, prettyRange } from '@/lib/utils'
 import { sumTWD } from '@/lib/currency'
 import { buildTripRecap } from '@/lib/shareData'
@@ -15,7 +15,7 @@ export default function StatsPage() {
   const settings = loadSettings()
   const trip = getActiveTrip(settings)
   const isTWDTrip = trip.currency === 'TWD'
-  const expenses = expensesInTrip(allExpenses, trip)
+  const expenses = expensesForTrip(allExpenses, trip)
   const recap = buildTripRecap(expenses, trip)
   const period = trip.startDate ? prettyRange(trip.startDate, tripEndDate(trip)) : ''
 
