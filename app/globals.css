@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/*
+ * Readability: bump the three small type steps app-wide (text-xs 12→14px, text-sm 14→16px,
+ * text-base 16→17px). Bigger steps (text-lg and up) are left alone so headline numbers keep
+ * their sizes. Everything using these utilities follows automatically.
+ */
+@theme {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+}
+
+/*
+ * Share / recap cards are fixed-layout images (9:16, absolutely positioned text) tuned at the
+ * ORIGINAL sizes. Put this class on a card's root to restore the original steps inside it,
+ * so the readability bump above can't make exported images overflow or collide.
+ */
+.type-scale-fixed {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+}
+
 @layer base {
   * {
     -webkit-tap-highlight-color: transparent;
@@ -12,7 +40,7 @@
   }
 
   .input {
-    @apply w-full rounded-xl border border-gray-200 px-4 py-2.5 text-gray-900 placeholder-gray-300
+    @apply w-full rounded-xl border border-gray-200 px-4 py-2.5 text-base text-gray-900 placeholder-gray-300
       focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-100 transition;
   }
 }

@@ -16,7 +16,7 @@ const RecapCard = forwardRef<HTMLDivElement, Props>(function RecapCard({ recap, 
   return (
     <div
       ref={ref}
-      className="relative mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl text-white"
+      className="type-scale-fixed relative mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl text-white"
     >
       {/* Background: optional photo (dimmed) or branded gradient */}
       {photoUrl ? (

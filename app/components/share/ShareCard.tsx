@@ -36,7 +36,7 @@ const ShareCard = forwardRef<HTMLDivElement, Props>(function ShareCard(props, re
   return (
     <div
       ref={ref}
-      className="relative mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl bg-gray-900 text-white"
+      className="type-scale-fixed relative mx-auto aspect-[9/16] w-full max-w-sm overflow-hidden rounded-2xl bg-gray-900 text-white"
     >
       {photoUrl ? (
         <img src={photoUrl} alt="" className={`absolute inset-0 h-full w-full object-cover ${PHOTO_FILTER[theme] ?? ''}`} />
@@ -263,7 +263,7 @@ function Polaroid({ photoUrl, data, fields, dayNumber, location, goldSentence }:
     ...meta,
   ].filter(Boolean)
   return (
-    <div className="mx-auto aspect-[9/16] w-full max-w-sm rounded-2xl bg-white p-3 pb-0 shadow-xl">
+    <div className="type-scale-fixed mx-auto aspect-[9/16] w-full max-w-sm rounded-2xl bg-white p-3 pb-0 shadow-xl">
       <div className="h-[78%] w-full overflow-hidden bg-gray-100">
         {photoUrl ? (
           <img src={photoUrl} alt="" className="h-full w-full object-cover" />
