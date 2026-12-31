@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
 /*
+ * NOTE (2026-12-31): the first production build of this file restored a stale Vercel build
+ * cache and shipped the OLD stylesheet (no new type scale) even though the source was right.
+ * Editing this file forces the CSS to be regenerated. If a CSS-only change ever fails to
+ * show up in production, check the served stylesheet (--text-xs) before suspecting the code.
+ *
  * Readability: bump the three small type steps app-wide (text-xs 12→14px, text-sm 14→16px,
  * text-base 16→17px). Bigger steps (text-lg and up) are left alone so headline numbers keep
  * their sizes. Everything using these utilities follows automatically.
