@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import PageShell from '../components/layout/PageShell'
 import RecapCard from '../components/share/RecapCard'
 import { useExpenses } from '@/lib/useExpenses'
-import { loadSettings, getActiveTrip, tripEndDate } from '@/lib/settings'
+import { loadSettings, getActiveTrip, viewPayer, tripEndDate } from '@/lib/settings'
 import { buildTripRecap } from '@/lib/shareData'
 import { exportCard } from '@/lib/shareExport'
 import { compressImage, prettyRange, formatDate, formatAmount } from '@/lib/utils'
@@ -20,7 +20,8 @@ export default function RecapPage() {
   const [photoUrl, setPhotoUrl] = useState('')
   const [exporting, setExporting] = useState(false)
 
-  const recap = useMemo(() => buildTripRecap(expenses, trip), [expenses, trip])
+  const payer = viewPayer(settings)
+  const recap = useMemo(() => buildTripRecap(expenses, trip, payer), [expenses, trip, payer])
   const period = prettyRange(trip.startDate, tripEndDate(trip))
 
   async function pickPhoto(file: File) {

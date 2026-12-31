@@ -91,7 +91,20 @@ export function expensesInTrip<T extends { date: string }>(items: T[], t: Trip):
  * The expenses to show/sum for a trip: filtered to its date range AND expressed in
  * the trip's currency (rows saved in another currency are converted — see
  * toTripCurrency). Use this, not expensesInTrip, anywhere amounts are displayed or added.
+ *
+ * `payer`: when given, keep only expenses paid by that person (the per-person view).
  */
-export function expensesForTrip(items: Expense[], t: Trip): Expense[] {
-  return expensesInTrip(items, t).map(e => toTripCurrency(e, t))
+export function expensesForTrip(items: Expense[], t: Trip, payer?: string): Expense[] {
+  return expensesInTrip(items, t)
+    .filter(e => !payer || e.paidBy === payer)
+    .map(e => toTripCurrency(e, t))
+}
+
+/**
+ * Whose expenses this device should show: `me` when the "only mine" view is on and
+ * `me` is still a name in the people list; otherwise undefined (= everyone).
+ * (Guards against a renamed/removed person leaving a stale `me` that matches nothing.)
+ */
+export function viewPayer(s: Settings): string | undefined {
+  return s.viewMine && s.me && s.people.includes(s.me) ? s.me : undefined
 }

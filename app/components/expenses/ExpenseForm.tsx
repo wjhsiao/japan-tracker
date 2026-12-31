@@ -52,7 +52,9 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
   )
   const [category, setCategory] = useState<Category>(initial?.category ?? '其他')
   const [paymentMethod, setPaymentMethod] = useState(initial?.paymentMethod ?? '現金')
-  const [paidBy, setPaidBy] = useState(initial?.paidBy ?? settings.people[0] ?? '')
+  // New entries default to this device's owner (Settings → 我是誰); editing keeps the saved payer.
+  const myName = settings.me && settings.people.includes(settings.me) ? settings.me : undefined
+  const [paidBy, setPaidBy] = useState(initial?.paidBy ?? myName ?? settings.people[0] ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [items, setItems] = useState(initial?.items ?? [])
   const [cardId, setCardId] = useState(initial?.cardId ?? settings.cardSettings[0]?.id ?? '')

@@ -121,6 +121,10 @@ export interface Settings {
   activeTripId: string
   /** Credit cards available in the payment-method card selector (fee/cashback rates) */
   cardSettings: CardSetting[]
+  /** Who this device belongs to (one of `people`) — pre-selects the payer when recording. Per device. */
+  me?: string
+  /** When true (and `me` is set), every view counts only expenses paid by `me`. Per device. */
+  viewMine?: boolean
 }
 
 export const DEFAULT_TRIP_ID = 'trip-default'

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import PageShell from './components/layout/PageShell'
 import CategoryBadge from './components/expenses/CategoryBadge'
 import { Settings } from '@/lib/types'
-import { loadSettings, saveSettings, getActiveTrip, expensesForTrip, tripEndDate } from '@/lib/settings'
+import { loadSettings, saveSettings, getActiveTrip, expensesForTrip, viewPayer, tripEndDate } from '@/lib/settings'
 import { useExpenses } from '@/lib/useExpenses'
 import { formatAmount, formatDate, sumJPY, today, daysBetween, prettyRange } from '@/lib/utils'
 import { sumTWD } from '@/lib/currency'
@@ -31,7 +31,8 @@ export default function Dashboard() {
 
   const trip = getActiveTrip(settings)
   const isTWDTrip = trip.currency === 'TWD'
-  const tripExpenses = expensesForTrip(expenses, trip)
+  const payer = viewPayer(settings)
+  const tripExpenses = expensesForTrip(expenses, trip, payer)
 
   const todayStr = today()
   const todayExpenses = tripExpenses.filter(e => e.date === todayStr)
@@ -57,6 +58,11 @@ export default function Dashboard() {
 
   function switchTrip(id: string) {
     const next = { ...settings!, activeTripId: id }
+    setSettings(next)
+    saveSettings(next)
+  }
+  function setViewMine(viewMine: boolean) {
+    const next = { ...settings!, viewMine }
     setSettings(next)
     saveSettings(next)
   }
@@ -99,6 +105,20 @@ export default function Dashboard() {
           <p className="text-xs font-medium text-gray-500">
             {trip.name} · {prettyRange(trip.startDate, tripEndDate(trip))}
           </p>
+        )}
+
+        {/* Whose expenses: only offered once this device knows who "me" is (Settings → 我是誰) */}
+        {settings.me && settings.people.includes(settings.me) && (
+          <div className="flex w-fit rounded-full border border-gray-200 bg-white p-0.5 text-xs font-medium">
+            <button onClick={() => setViewMine(false)}
+              className={`rounded-full px-3 py-1 transition ${!payer ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
+              全家
+            </button>
+            <button onClick={() => setViewMine(true)}
+              className={`rounded-full px-3 py-1 transition ${payer ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
+              我（{settings.me}）
+            </button>
+          </div>
         )}
 
         {/* Today */}

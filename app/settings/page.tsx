@@ -104,12 +104,30 @@ export default function SettingsPage() {
   }
   function removePerson(name: string) {
     if (s.people.length <= 1) return
-    update('people', s.people.filter(p => p !== name))
+    // If the removed person was "me", clear it — otherwise `me` would point at nobody.
+    setS(prev => ({
+      ...prev,
+      people: prev.people.filter(p => p !== name),
+      ...(prev.me === name ? { me: undefined, viewMine: false } : {}),
+    }))
+    setSaved(false)
   }
   function renamePerson(idx: number, val: string) {
-    const updated = [...s.people]
-    updated[idx] = val
-    update('people', updated)
+    // Keep `me` pointing at the same person when their name is edited.
+    setS(prev => {
+      const people = [...prev.people]
+      const old = people[idx]
+      people[idx] = val
+      return { ...prev, people, ...(prev.me === old ? { me: val } : {}) }
+    })
+    setSaved(false)
+  }
+  function chooseMe(name: string) {
+    // Tapping the current choice again un-sets it (and turns the filtered view off).
+    setS(prev => prev.me === name
+      ? { ...prev, me: undefined, viewMine: false }
+      : { ...prev, me: name })
+    setSaved(false)
   }
 
   /* ── Credit cards ── */
@@ -297,6 +315,38 @@ export default function SettingsPage() {
               新增
             </button>
           </div>
+        </section>
+
+        {/* This device's owner — per phone, so each family member sets their own */}
+        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 space-y-3">
+          <h2 className="text-sm font-semibold text-gray-700">🙋 我是誰（這支手機）</h2>
+          <p className="text-xs text-gray-400 -mt-1 leading-relaxed">
+            選好之後，記帳時付款人會自動帶入你，不用每次改。這個設定只存在這支手機。
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {s.people.map(p => (
+              <button key={p} type="button" onClick={() => chooseMe(p)}
+                className={`rounded-xl border-2 px-5 py-2.5 text-sm font-semibold transition-all ${
+                  s.me === p
+                    ? 'border-red-500 bg-red-50 text-red-700'
+                    : 'border-gray-100 bg-gray-50 text-gray-600 hover:border-gray-200'
+                }`}>
+                {p}
+              </button>
+            ))}
+          </div>
+          {s.me && (
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={!!s.viewMine}
+                onChange={e => update('viewMine', e.target.checked)} className="mt-0.5 h-4 w-4" />
+              <span>
+                只顯示我的消費
+                <span className="block text-xs text-gray-400">
+                  首頁、紀錄、統計、回顧都只計算「{s.me}」付的款，預算也只跟自己比。
+                </span>
+              </span>
+            </label>
+          )}
         </section>
 
         {/* Access code */}
