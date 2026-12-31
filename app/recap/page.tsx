@@ -7,19 +7,20 @@ import { useExpenses } from '@/lib/useExpenses'
 import { loadSettings, getActiveTrip, tripEndDate } from '@/lib/settings'
 import { buildTripRecap } from '@/lib/shareData'
 import { exportCard } from '@/lib/shareExport'
-import { compressImage, prettyRange, formatDate } from '@/lib/utils'
+import { compressImage, prettyRange, formatDate, formatAmount } from '@/lib/utils'
 
 export default function RecapPage() {
   const { expenses, loading } = useExpenses()
   const settings = loadSettings()
   const trip = getActiveTrip(settings)
+  const isTWDTrip = trip.currency === 'TWD'
   const cardRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [photoUrl, setPhotoUrl] = useState('')
   const [exporting, setExporting] = useState(false)
 
-  const recap = useMemo(() => buildTripRecap(expenses, trip, settings), [expenses, trip, settings])
+  const recap = useMemo(() => buildTripRecap(expenses, trip), [expenses, trip])
   const period = prettyRange(trip.startDate, tripEndDate(trip))
 
   async function pickPhoto(file: File) {
@@ -64,8 +65,8 @@ export default function RecapPage() {
               {/* Total */}
               <div>
                 <p className="text-xs text-gray-400">{trip.name} · {period}</p>
-                <p className="mt-1 text-3xl font-bold text-gray-900">¥{recap.total.toLocaleString()}</p>
-                <p className="text-sm text-gray-400">NT${recap.totalTWD.toLocaleString()}</p>
+                <p className="mt-1 text-3xl font-bold text-gray-900">{formatAmount(recap.total, recap.currency)}</p>
+                {!isTWDTrip && <p className="text-sm text-gray-400">{formatAmount(recap.totalTWD, 'TWD')}</p>}
               </div>
 
               {/* Key metrics */}
@@ -73,7 +74,7 @@ export default function RecapPage() {
                 {[
                   { label: '天數', value: `${recap.days} 天` },
                   { label: '筆數', value: `${recap.count} 筆` },
-                  { label: '日均', value: `¥${recap.dailyAvg.toLocaleString()}` },
+                  { label: '日均', value: formatAmount(recap.dailyAvg, recap.currency) },
                 ].map(({ label, value }) => (
                   <div key={label} className="rounded-xl bg-gray-50 p-3">
                     <p className="text-xs text-gray-400">{label}</p>
@@ -94,8 +95,8 @@ export default function RecapPage() {
                           <div className="h-full rounded-full bg-red-400 transition-all" style={{ width: `${p.pct}%` }} />
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-sm font-semibold text-gray-800">¥{p.amount.toLocaleString()}</p>
-                          <p className="text-xs text-gray-400">NT${p.amountTWD.toLocaleString()}</p>
+                          <p className="text-sm font-semibold text-gray-800">{formatAmount(p.amount, recap.currency)}</p>
+                          {!isTWDTrip && <p className="text-xs text-gray-400">{formatAmount(p.amountTWD, 'TWD')}</p>}
                         </div>
                       </div>
                     ))}
@@ -127,14 +128,14 @@ export default function RecapPage() {
                   <div className="rounded-xl bg-orange-50 p-3">
                     <p className="text-xs font-medium text-orange-600">🔥 最貴一天</p>
                     <p className="mt-1 text-sm font-bold text-gray-800">{formatDate(recap.biggestDay.date)}</p>
-                    <p className="text-xs text-gray-500">¥{recap.biggestDay.amount.toLocaleString()}</p>
+                    <p className="text-xs text-gray-500">{formatAmount(recap.biggestDay.amount, recap.currency)}</p>
                   </div>
                 )}
                 {recap.biggestItem && (
                   <div className="rounded-xl bg-purple-50 p-3">
                     <p className="text-xs font-medium text-purple-600">💸 最大單筆</p>
                     <p className="mt-1 text-sm font-bold text-gray-800 truncate">{recap.biggestItem.name}</p>
-                    <p className="text-xs text-gray-500">¥{recap.biggestItem.amount.toLocaleString()}</p>
+                    <p className="text-xs text-gray-500">{formatAmount(recap.biggestItem.amount, recap.currency)}</p>
                   </div>
                 )}
               </div>

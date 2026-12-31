@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server'
-import { fetchWithTimeout } from '@/lib/utils'
-import { CATEGORIES, PAYMENT_METHODS, Category, PaymentMethod, OcrResult } from '@/lib/types'
+import { fetchWithTimeout, CURRENCIES } from '@/lib/utils'
+import { CATEGORIES, PAYMENT_METHODS, Category, PaymentMethod, Currency, OcrResult } from '@/lib/types'
 
 const CATEGORY_VALUES = CATEGORIES.map(c => c.value)
+const CURRENCY_VALUES = CURRENCIES.map(c => c.code)
 
 /** Coerce Gemini's raw output into a safe OcrResult; never trust the model blindly. */
 function sanitizeOcr(raw: unknown, fallbackDate: string): OcrResult {
@@ -30,41 +31,42 @@ const GEMINI_IS_THINKING = false
 const GEMINI_URL =
   `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
 
-function buildSystemPrompt(today: string) { return `You are a Japanese receipt OCR assistant. Analyze this receipt image and extract information.
+function buildSystemPrompt(today: string, currency: Currency) { return `You are a receipt OCR assistant. Analyze this receipt image and extract information.
+This receipt's amounts should be read and reported in ${currency} — read the total and item prices as printed on the receipt, treating them as ${currency}.
 
 Return ONLY valid JSON — no markdown, no code blocks, no explanation.
 
 Schema:
 {
   "storeName": "store name translated to Traditional Chinese",
-  "storeNameJa": "store name in Japanese exactly as printed",
+  "storeNameJa": "store name in its original printed language (Japanese, English, etc.), exactly as printed",
   "items": [
     {
       "nameTw": "item name in Traditional Chinese",
-      "nameJa": "item name in Japanese exactly as printed",
+      "nameJa": "item name in its original printed language, exactly as printed",
       "price": <number, price including tax if 内税>,
       "taxType": "内税" | "外税" | "免税",
       "taxRate": 8 | 10 | null
     }
   ],
-  "amountJPY": <total amount paid, integer>,
+  "amountJPY": <total amount paid, integer, in ${currency}>,
   "taxBreakdown": [
     { "rate": 8, "taxable": <amount>, "tax": <tax amount> },
     { "rate": 10, "taxable": <amount>, "tax": <tax amount> }
   ],
   "category": "餐飲" | "交通" | "購物" | "便利商店" | "門票/體驗" | "住宿" | "伴手禮" | "藥品" | "其他",
-  "paymentMethod": "現金" | "信用卡" | "Suica" | "PayPay" | "其他",
+  "paymentMethod": ${PAYMENT_METHODS.map(m => `"${m}"`).join(' | ')},
   "date": "YYYY-MM-DD"
 }
 
 Rules:
-- amountJPY = total amount the customer paid (合計 or お会計)
-- Food/beverages are typically 8% tax (軽減税率), other goods 10%
+- amountJPY = total amount the customer paid (合計 / お会計 / 總計 / 應付金額 etc.), in ${currency}
+- taxType/taxRate only apply to a Japanese-style 内税/外税/軽減税率 receipt (8%/10%); for other receipts, use taxType null and omit taxRate, or your best reading of that region's tax if clearly printed
 - If date is missing, use today: ${today}
 - If store name is unclear, use "不明店家"
 - taxBreakdown: only include rates that actually appear on the receipt
 - category: use 便利商店 for konbini (7-Eleven, FamilyMart, Lawson, etc.)
-- All monetary values must be integers (JPY has no decimals)` }
+- All monetary values must be integers unless the currency conventionally uses decimals (e.g. USD/EUR)` }
 
 // Max base64 length (~1MB encoded ≈ 750KB raw image). Compressed images are far smaller.
 const MAX_IMAGE_BASE64 = 1_000_000
@@ -81,7 +83,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'GEMINI_API_KEY not configured' }, { status: 500 })
   }
 
-  let body: { imageBase64: string; mimeType: string; localDate?: string }
+  let body: { imageBase64: string; mimeType: string; localDate?: string; currency?: string }
   try {
     body = await req.json()
   } catch {
@@ -92,6 +94,9 @@ export async function POST(req: NextRequest) {
   const fallbackDate = typeof body.localDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.localDate)
     ? body.localDate
     : new Date().toISOString().slice(0, 10)
+  const currency: Currency = CURRENCY_VALUES.includes(body.currency as Currency)
+    ? (body.currency as Currency)
+    : 'JPY'
   if (!imageBase64) {
     return Response.json({ error: 'imageBase64 is required' }, { status: 400 })
   }
@@ -103,7 +108,7 @@ export async function POST(req: NextRequest) {
     contents: [
       {
         parts: [
-          { text: buildSystemPrompt(fallbackDate) },
+          { text: buildSystemPrompt(fallbackDate, currency) },
           { inline_data: { mime_type: ['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(mimeType) ? mimeType : 'image/jpeg', data: imageBase64 } },
         ],
       },

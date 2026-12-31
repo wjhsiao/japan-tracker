@@ -1,7 +1,8 @@
 'use client'
 
-import { Settings, Trip, DEFAULT_SETTINGS, DEFAULT_TRIP_ID } from './types'
+import { Expense, Settings, Trip, DEFAULT_SETTINGS, DEFAULT_TRIP_ID } from './types'
 import { localDate } from './utils'
+import { toTripCurrency } from './currency'
 
 const KEY = 'japan-tracker:settings'
 
@@ -31,6 +32,26 @@ export function loadSettings(): Settings {
       delete raw.tripDays
       delete raw.budgetJPY
     }
+
+    // Pre-multi-currency data had one global JPY→TWD rate — reuse it as the
+    // fallback exchangeRate for any trip that doesn't have its own yet.
+    const legacyGlobalRate: number =
+      typeof raw.exchangeRateJPYtoTWD === 'number'
+        ? raw.exchangeRateJPYtoTWD
+        : DEFAULT_SETTINGS.trips[0].exchangeRate
+
+    // Migrate each trip to the multi-currency shape: budgetJPY → budget,
+    // default currency/exchangeRate for any trip created before this feature.
+    raw.trips = (raw.trips as Array<Record<string, unknown>>).map(t => {
+      const budget = typeof t.budget === 'number' ? t.budget
+        : typeof t.budgetJPY === 'number' ? t.budgetJPY : 150000
+      const currency = typeof t.currency === 'string' ? t.currency : 'JPY'
+      const exchangeRate = typeof t.exchangeRate === 'number' ? t.exchangeRate : legacyGlobalRate
+      const migrated: Record<string, unknown> = { ...t, budget, currency, exchangeRate }
+      delete migrated.budgetJPY
+      return migrated
+    })
+    delete raw.exchangeRateJPYtoTWD
 
     return { ...DEFAULT_SETTINGS, ...raw }
   } catch {
@@ -64,4 +85,13 @@ export function isInTrip(date: string, t: Trip): boolean {
 /** Filter expenses to a trip's date range. */
 export function expensesInTrip<T extends { date: string }>(items: T[], t: Trip): T[] {
   return items.filter(e => isInTrip(e.date, t))
+}
+
+/**
+ * The expenses to show/sum for a trip: filtered to its date range AND expressed in
+ * the trip's currency (rows saved in another currency are converted — see
+ * toTripCurrency). Use this, not expensesInTrip, anywhere amounts are displayed or added.
+ */
+export function expensesForTrip(items: Expense[], t: Trip): Expense[] {
+  return expensesInTrip(items, t).map(e => toTripCurrency(e, t))
 }

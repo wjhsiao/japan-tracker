@@ -3,8 +3,8 @@
 import { useState, useEffect } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { Expense, OcrResult, Category, Currency, CATEGORIES, PAYMENT_METHODS, PAYMENT_COLORS } from '@/lib/types'
-import { loadSettings } from '@/lib/settings'
-import { today } from '@/lib/utils'
+import { loadSettings, getActiveTrip } from '@/lib/settings'
+import { today, currencySymbol } from '@/lib/utils'
 import { convertAmount, calcCardTotal, pct } from '@/lib/currency'
 
 interface Props {
@@ -32,6 +32,11 @@ interface Props {
 
 export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '儲存', disabled = false, autoFocusAmount = false }: Props) {
   const settings = loadSettings()
+  // Any editable expense is guaranteed (by history/page.tsx's own filtering) to fall
+  // within the active trip's date range, so this trip is always the correct one —
+  // for new entries (scan/add) it's simply the trip being recorded into.
+  const trip = getActiveTrip(settings)
+  const isTWDTrip = trip.currency === 'TWD'
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   // Expand the optional 日文店名 / 備註 section if either already has content
@@ -74,9 +79,8 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
     if (initial.storeNameJa || initial.notes) setShowMore(true)
   }, [initial])
 
-  const rate = settings.exchangeRateJPYtoTWD
   const parsedInput = parseFloat(inputAmount.replace(/,/g, '')) || 0
-  const converted = convertAmount(parsedInput, isBaseCurrency ? 'TWD' : 'JPY', rate)
+  const converted = convertAmount(parsedInput, !isTWDTrip && isBaseCurrency, trip.currency, trip.exchangeRate)
   const selectedCard = paymentMethod === '信用卡'
     ? settings.cardSettings.find(c => c.id === cardId)
     : undefined
@@ -92,7 +96,7 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
     e.preventDefault()
     if (disabled) return
     if (!parsedInput || parsedInput <= 0) { setError('請輸入有效金額'); return }
-    const currency: Currency = isBaseCurrency ? 'TWD' : 'JPY'
+    const inputCurrency: Currency = (!isTWDTrip && isBaseCurrency) ? 'TWD' : trip.currency
     const totalBaseAmountTWD = calcCardTotal(converted.baseAmountTWD, feeRate, cashbackRate)
     setSaving(true)
     setError('')
@@ -104,15 +108,16 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
         storeName: storeName || '未知店家',
         storeNameJa,
         items,
-        amountJPY: converted.amountJPY,
+        amountJPY: converted.amount,
+        currency: trip.currency,
         category,
         paymentMethod,
         paidBy,
         notes,
         createdAt: initial?.createdAt ?? new Date().toISOString(),
         inputAmount: parsedInput,
-        inputCurrency: currency,
-        exchangeRateUsed: rate,
+        inputCurrency,
+        exchangeRateUsed: trip.exchangeRate,
         baseAmountTWD: converted.baseAmountTWD,
         cardId: selectedCard?.id,
         cardFeeRate: feeRate,
@@ -143,31 +148,34 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
         <div>
           <div className="flex items-center justify-between">
             <label className="label mb-0">金額</label>
-            <div className="flex rounded-lg border border-gray-200 p-0.5 text-xs">
-              <button type="button" onClick={() => setIsBaseCurrency(false)}
-                className={`rounded-md px-2 py-0.5 font-medium transition ${!isBaseCurrency ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
-                日幣
-              </button>
-              <button type="button" onClick={() => setIsBaseCurrency(true)}
-                className={`rounded-md px-2 py-0.5 font-medium transition ${isBaseCurrency ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
-                台幣
-              </button>
-            </div>
+            {/* TWD trip's own currency already is TWD — no second currency to toggle to. */}
+            {!isTWDTrip && (
+              <div className="flex rounded-lg border border-gray-200 p-0.5 text-xs">
+                <button type="button" onClick={() => setIsBaseCurrency(false)}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${!isBaseCurrency ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
+                  {trip.currency}
+                </button>
+                <button type="button" onClick={() => setIsBaseCurrency(true)}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${isBaseCurrency ? 'bg-red-600 text-white' : 'text-gray-500'}`}>
+                  台幣
+                </button>
+              </div>
+            )}
           </div>
           <div className="relative mt-1.5">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-semibold">
-              {isBaseCurrency ? 'NT$' : '¥'}
+              {!isTWDTrip && isBaseCurrency ? 'NT$' : currencySymbol(trip.currency)}
             </span>
             <input type="number" inputMode="decimal" min="0" step="any" value={inputAmount}
               autoFocus={autoFocusAmount}
               onChange={e => setInputAmount(e.target.value)}
               placeholder="0"
-              className={`input text-lg font-semibold ${isBaseCurrency ? 'pl-14' : 'pl-9'}`} required />
+              className={`input text-lg font-semibold ${!isTWDTrip && isBaseCurrency ? 'pl-14' : 'pl-9'}`} required />
           </div>
-          {parsedInput > 0 && (
+          {!isTWDTrip && parsedInput > 0 && (
             <p className="mt-1 text-right text-xs text-gray-400">
               {isBaseCurrency
-                ? `≈ ¥${converted.amountJPY.toLocaleString()}`
+                ? `≈ ${currencySymbol(trip.currency)}${converted.amount.toLocaleString()}`
                 : `≈ NT$ ${converted.baseAmountTWD.toLocaleString()}`}
             </p>
           )}
@@ -270,7 +278,7 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
       {showMore ? (
         <div className="space-y-4">
           <div>
-            <label className="label">店名（日文）<span className="text-gray-400 font-normal text-xs ml-1">選填</span></label>
+            <label className="label">外語 / 次要店名<span className="text-gray-400 font-normal text-xs ml-1">選填</span></label>
             <input type="text" value={storeNameJa} onChange={e => setStoreNameJa(e.target.value)}
               placeholder="e.g. 一蘭ラーメン" className="input" />
           </div>
@@ -284,7 +292,7 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
       ) : (
         <button type="button" onClick={() => setShowMore(true)}
           className="text-sm font-medium text-gray-400 hover:text-gray-600 transition">
-          + 更多（日文店名、備註）
+          + 更多（外語店名、備註）
         </button>
       )}
 
@@ -299,7 +307,7 @@ export default function ExpenseForm({ initial, onSave, onCancel, saveLabel = '�
                   <p className="font-medium text-gray-800">{item.nameTw}</p>
                   <p className="text-xs text-gray-400">{item.nameJa}</p>
                 </div>
-                <span className="font-semibold text-gray-700">¥{item.price.toLocaleString()}</span>
+                <span className="font-semibold text-gray-700">{currencySymbol(trip.currency)}{item.price.toLocaleString()}</span>
               </div>
             ))}
           </div>

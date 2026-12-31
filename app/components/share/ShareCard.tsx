@@ -2,7 +2,7 @@
 
 import { forwardRef } from 'react'
 import { ShareData, ShareTheme, ShareFields, metaChips } from '@/lib/shareData'
-import { formatJPY } from '@/lib/utils'
+import { formatAmount } from '@/lib/utils'
 
 interface Props {
   theme: ShareTheme
@@ -61,7 +61,7 @@ export default ShareCard
 function RecurrentFeed({ data, fields, dayNumber, location, goldSentence }: Props) {
   const meta = metaChips(data, fields, dayNumber)
   const statusParts = [
-    fields.showAmount ? `今日總計：${formatJPY(data.totalAmount)}` : '',
+    fields.showAmount ? `今日總計：${formatAmount(data.totalAmount, data.currency)}` : '',
     ...meta,
   ].filter(Boolean)
   return (
@@ -75,7 +75,7 @@ function RecurrentFeed({ data, fields, dayNumber, location, goldSentence }: Prop
       <div className="absolute inset-x-6 bottom-28 rounded-2xl bg-white/15 p-4 backdrop-blur-md">
         <p className="text-sm leading-relaxed">
           今天花最多的是：<span className="font-bold">{data.topItemName}</span>
-          {fields.showAmount && data.topItemAmount > 0 && <span className="opacity-80">（{formatJPY(data.topItemAmount)}）</span>}
+          {fields.showAmount && data.topItemAmount > 0 && <span className="opacity-80">（{formatAmount(data.topItemAmount, data.currency)}）</span>}
           ，值不值得？
         </p>
         <div className="mt-3 overflow-hidden rounded-full bg-white/25">
@@ -111,8 +111,10 @@ function Newspaper({ data, fields, dayNumber, goldSentence, mainCharacter }: Pro
         {fields.showAmount ? (
           <>
             <p className="text-xs opacity-80">驚人消費</p>
-            <p className="text-4xl font-black drop-shadow-[2px_2px_0_rgba(0,0,0,0.8)]">{formatJPY(data.totalAmount)}</p>
-            <p className="text-xs opacity-80">圓 · 約 NT${data.totalAmountTWD.toLocaleString()}</p>
+            <p className="text-4xl font-black drop-shadow-[2px_2px_0_rgba(0,0,0,0.8)]">{formatAmount(data.totalAmount, data.currency)}</p>
+            {data.currency !== 'TWD' && (
+              <p className="text-xs opacity-80">約 {formatAmount(data.totalAmountTWD, 'TWD')}</p>
+            )}
           </>
         ) : (
           meta.length > 0 && <p className="text-lg font-black drop-shadow-[2px_2px_0_rgba(0,0,0,0.8)]">{meta.join('　')}</p>
@@ -132,7 +134,7 @@ function Newspaper({ data, fields, dayNumber, goldSentence, mainCharacter }: Pro
 function RetroAnime({ data, fields, dayNumber, mainCharacter, goldSentence }: Props) {
   const stroke = { textShadow: '2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000, 0 0 6px rgba(0,0,0,.5)' }
   const meta = metaChips(data, fields, dayNumber)
-  const stampParts = [prettyDate(data.date), fields.showAmount ? formatJPY(data.totalAmount) : '', ...meta].filter(Boolean)
+  const stampParts = [prettyDate(data.date), fields.showAmount ? formatAmount(data.totalAmount, data.currency) : '', ...meta].filter(Boolean)
   return (
     <>
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/40" />
@@ -163,14 +165,14 @@ function RetroPostcard({ data, fields, dayNumber, location, mainCharacter, goldS
       </div>
       <div className="absolute left-4 top-4 flex h-16 w-14 flex-col items-center justify-center border-2 border-dashed border-amber-100/90 bg-black/30 text-amber-100">
         {fields.showAmount ? (
-          <><span className="text-[8px]">郵資</span><span className="text-sm font-bold">NT${data.totalAmountTWD}</span></>
+          <><span className="text-[8px]">郵資</span><span className="text-sm font-bold">{formatAmount(data.totalAmountTWD, 'TWD')}</span></>
         ) : (
           <><span className="text-[8px]">AIR</span><span className="text-sm font-bold">MAIL</span></>
         )}
       </div>
       <div className="absolute inset-x-6 bottom-8 rounded bg-black/35 p-3 backdrop-blur-sm" style={{ fontFamily: '"Brush Script MT","Segoe Script",cursive' }}>
         <p className="text-base leading-relaxed text-amber-50">
-          {fields.showAmount && `今日消費總計 ${formatJPY(data.totalAmount)}。`}特別記之：{goldSentence || '旅途愉快。'}
+          {fields.showAmount && `今日消費總計 ${formatAmount(data.totalAmount, data.currency)}。`}特別記之：{goldSentence || '旅途愉快。'}
         </p>
         {meta.length > 0 && <p className="mt-1 text-xs text-amber-100/80">{meta.join(' · ')}</p>}
       </div>
@@ -181,14 +183,14 @@ function RetroPostcard({ data, fields, dayNumber, location, mainCharacter, goldS
 /* ── 雜誌封面風 ───────────────────────────────────────────── */
 function Magazine({ data, fields, dayNumber, location, goldSentence }: Props) {
   const meta = metaChips(data, fields, dayNumber)
-  const bottomParts = [fields.showAmount ? `NT$${data.totalAmountTWD.toLocaleString()}` : '', ...meta].filter(Boolean)
+  const bottomParts = [fields.showAmount ? formatAmount(data.totalAmountTWD, 'TWD') : '', ...meta].filter(Boolean)
   return (
     <>
       <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/40" />
       <h1 className="absolute inset-x-0 top-3 text-center text-5xl font-black tracking-tight text-white drop-shadow-lg">TABI</h1>
       <p className="absolute right-4 top-20 text-right text-xs font-semibold tracking-widest opacity-90">{prettyDate(data.date)} ISSUE</p>
       <div className="absolute left-4 top-1/3 max-w-[70%] space-y-2">
-        {fields.showAmount && <p className="inline-block bg-red-600 px-2 py-0.5 text-sm font-bold">本期消費 {formatJPY(data.totalAmount)}</p>}
+        {fields.showAmount && <p className="inline-block bg-red-600 px-2 py-0.5 text-sm font-bold">本期消費 {formatAmount(data.totalAmount, data.currency)}</p>}
         {fields.showLocation && location && <p className="text-sm font-semibold drop-shadow">📍 {location} 特集</p>}
       </div>
       <div className="absolute inset-x-4 bottom-10">
@@ -203,8 +205,8 @@ function Magazine({ data, fields, dayNumber, location, goldSentence }: Props) {
 function Ticket({ data, fields, dayNumber, location, mainCharacter }: Props) {
   const region = (fields.showLocation && location) ? location : '旅遊'
   const meta = metaChips(data, fields, dayNumber)
-  const fare = fields.showAmount ? formatJPY(data.totalAmount) : (meta[0] ?? '—')
-  const bottomParts = [mainCharacter || '旅客', fields.showAmount ? `NT$${data.totalAmountTWD.toLocaleString()}` : '', ...meta].filter(Boolean)
+  const fare = fields.showAmount ? formatAmount(data.totalAmount, data.currency) : (meta[0] ?? '—')
+  const bottomParts = [mainCharacter || '旅客', fields.showAmount ? formatAmount(data.totalAmountTWD, 'TWD') : '', ...meta].filter(Boolean)
   return (
     <>
       <div className="absolute inset-0 bg-black/35" />
@@ -257,7 +259,7 @@ function Polaroid({ photoUrl, data, fields, dayNumber, location, goldSentence }:
   const sub = [
     prettyDate(data.date),
     fields.showLocation && location ? location : '',
-    fields.showAmount ? formatJPY(data.totalAmount) : '',
+    fields.showAmount ? formatAmount(data.totalAmount, data.currency) : '',
     ...meta,
   ].filter(Boolean)
   return (

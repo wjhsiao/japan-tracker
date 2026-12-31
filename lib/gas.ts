@@ -26,7 +26,13 @@ export async function fetchExpenses(): Promise<Expense[]> {
   if (!Array.isArray(data)) return []
   // Normalize date to YYYY-MM-DD — Google Sheets may return it as a full ISO
   // datetime, which breaks date matching / formatting in the UI.
-  return data.map((e: Expense) => ({ ...e, date: String(e.date).slice(0, 10) }))
+  // Normalize currency — rows recorded before multi-currency support have an
+  // empty cell there; they were always JPY.
+  return data.map((e: Expense) => ({
+    ...e,
+    date: String(e.date).slice(0, 10),
+    currency: e.currency || 'JPY',
+  }))
 }
 
 /**
