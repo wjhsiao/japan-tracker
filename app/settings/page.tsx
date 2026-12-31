@@ -77,12 +77,37 @@ export default function SettingsPage() {
     setS(prev => ({
       ...prev,
       trips: [...prev.trips, {
-        id, name: '新旅程', startDate: last?.startDate ?? today(), tripDays: 5,
+        id, name: '新旅程', kind: 'travel' as const, startDate: last?.startDate ?? today(), tripDays: 5,
         budget: 100000, currency: 'JPY',
         exchangeRate: (last && last.currency !== 'TWD' && last.exchangeRate) ? last.exchangeRate : DEFAULT_EXCHANGE_RATE,
       }],
       activeTripId: id,
+      monthOffset: 0,
     }))
+    setSaved(false)
+  }
+  /** A daily ledger: always the current calendar month, TWD by default, no dates to manage. */
+  function addDailyLedger() {
+    const id = 'trip-' + Date.now()
+    setS(prev => ({
+      ...prev,
+      trips: [...prev.trips, {
+        id, name: '日常帳本', kind: 'daily' as const, startDate: today(), tripDays: 30,
+        budget: 30000, currency: 'TWD' as Currency, exchangeRate: 1,
+      }],
+      activeTripId: id,
+      monthOffset: 0,
+    }))
+    setSaved(false)
+  }
+  function setTripKind(id: string, kind: 'travel' | 'daily') {
+    updateTrip(id, { kind })
+    // The month being viewed only means something for a daily ledger.
+    setS(prev => ({ ...prev, monthOffset: 0 }))
+  }
+  function setActiveTrip(id: string) {
+    // Switching ledgers always lands on "this month" for a daily one.
+    setS(prev => ({ ...prev, activeTripId: id, monthOffset: 0 }))
     setSaved(false)
   }
   function removeTrip(id: string) {
@@ -176,16 +201,18 @@ export default function SettingsPage() {
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 space-y-4">
           <h2 className="text-sm font-semibold text-gray-700">🧳 旅程 / 帳本</h2>
           <p className="text-xs text-gray-400 -mt-2">
-            每個旅程用日期範圍區隔，總覽 / 紀錄 / 統計只顯示「目前旅程」範圍內的消費。也可以當作每月固定帳本使用（例如「2026年8月生活帳」）。
+            總覽 / 紀錄 / 統計只顯示「目前帳本」的消費。<b>旅遊</b>帳本自己設日期範圍；
+            <b>日常</b>帳本會自動使用當月（每月 1 日到月底），月份換了自動換新，不用再手動建立。
           </p>
 
           {s.trips.map(t => {
             const active = t.id === s.activeTripId
             const isTWD = t.currency === 'TWD'
+            const isDaily = t.kind === 'daily'
             return (
               <div key={t.id} className={`rounded-xl border-2 p-3 space-y-3 ${active ? 'border-red-300 bg-red-50/40' : 'border-gray-100'}`}>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => update('activeTripId', t.id)}
+                  <button type="button" onClick={() => setActiveTrip(t.id)}
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
                       active ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-500'
                     }`}>
@@ -200,19 +227,35 @@ export default function SettingsPage() {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label">開始日期</label>
-                    <input type="date" value={t.startDate}
-                      onChange={e => updateTrip(t.id, { startDate: e.target.value })} className="input" />
-                  </div>
-                  <div>
-                    <label className="label">天數</label>
-                    <input type="number" inputMode="numeric" min="1" max="60" value={t.tripDays || ''}
-                      onChange={e => updateTrip(t.id, { tripDays: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
-                      className="input" />
-                  </div>
+                <div className="flex w-fit rounded-lg border border-gray-200 p-0.5 text-xs">
+                  {([['travel', '旅遊'], ['daily', '日常（自動當月）']] as const).map(([k, label]) => (
+                    <button key={k} type="button" onClick={() => setTripKind(t.id, k)}
+                      className={`rounded-md px-3 py-1 font-medium transition ${
+                        (isDaily ? 'daily' : 'travel') === k ? 'bg-red-600 text-white' : 'text-gray-500'
+                      }`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
+                {isDaily ? (
+                  <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                    自動使用當月 1 日到月底，不用設定日期。預算每月沿用。
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="label">開始日期</label>
+                      <input type="date" value={t.startDate}
+                        onChange={e => updateTrip(t.id, { startDate: e.target.value })} className="input" />
+                    </div>
+                    <div>
+                      <label className="label">天數</label>
+                      <input type="number" inputMode="numeric" min="1" max="60" value={t.tripDays || ''}
+                        onChange={e => updateTrip(t.id, { tripDays: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
+                        className="input" />
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="label">幣別</label>
@@ -246,10 +289,16 @@ export default function SettingsPage() {
             )
           })}
 
-          <button type="button" onClick={addTrip}
-            className="w-full rounded-xl border-2 border-dashed border-gray-200 py-2.5 text-sm font-semibold text-gray-500 hover:border-gray-300 transition">
-            + 新增旅程
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={addTrip}
+              className="rounded-xl border-2 border-dashed border-gray-200 py-2.5 text-sm font-semibold text-gray-500 hover:border-gray-300 transition">
+              + 新增旅程
+            </button>
+            <button type="button" onClick={addDailyLedger}
+              className="rounded-xl border-2 border-dashed border-gray-200 py-2.5 text-sm font-semibold text-gray-500 hover:border-gray-300 transition">
+              + 新增日常帳本
+            </button>
+          </div>
         </section>
 
         {/* Credit cards */}

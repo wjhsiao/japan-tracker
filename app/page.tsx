@@ -31,6 +31,11 @@ export default function Dashboard() {
 
   const trip = getActiveTrip(settings)
   const isTWDTrip = trip.currency === 'TWD'
+  const isDaily = trip.kind === 'daily'
+  const monthOffset = Math.min(0, settings.monthOffset ?? 0)
+  // Daily ledgers are one calendar month; label it by that month (trip.startDate is its 1st).
+  const monthNum = Number(trip.startDate.slice(5, 7))
+  const monthTitle = `${trip.startDate.slice(0, 4)} 年 ${monthNum} 月`
   const payer = viewPayer(settings)
   const tripExpenses = expensesForTrip(expenses, trip, payer)
 
@@ -57,7 +62,13 @@ export default function Dashboard() {
     .slice(0, 5)
 
   function switchTrip(id: string) {
-    const next = { ...settings!, activeTripId: id }
+    // Switching ledgers always lands on "this month" for a daily one.
+    const next = { ...settings!, activeTripId: id, monthOffset: 0 }
+    setSettings(next)
+    saveSettings(next)
+  }
+  function setMonthOffset(offset: number) {
+    const next = { ...settings!, monthOffset: Math.min(0, offset) }
     setSettings(next)
     saveSettings(next)
   }
@@ -107,6 +118,21 @@ export default function Dashboard() {
           </p>
         )}
 
+        {/* Month stepper — a daily ledger only shows one month, so let people look back */}
+        {isDaily && (
+          <div className="flex items-center gap-2 text-sm">
+            <button onClick={() => setMonthOffset(monthOffset - 1)} aria-label="上個月"
+              className="rounded-full border border-gray-200 bg-white px-3 py-1 font-medium text-gray-600">‹</button>
+            <span className="font-semibold text-gray-700">{monthTitle}</span>
+            <button onClick={() => setMonthOffset(monthOffset + 1)} disabled={monthOffset >= 0} aria-label="下個月"
+              className="rounded-full border border-gray-200 bg-white px-3 py-1 font-medium text-gray-600 disabled:opacity-30">›</button>
+            {monthOffset < 0 && (
+              <button onClick={() => setMonthOffset(0)}
+                className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">回到本月</button>
+            )}
+          </div>
+        )}
+
         {/* Whose expenses: only offered once this device knows who "me" is (Settings → 我是誰) */}
         {settings.me && settings.people.includes(settings.me) && (
           <div className="flex w-fit rounded-full border border-gray-200 bg-white p-0.5 text-xs font-medium">
@@ -143,7 +169,9 @@ export default function Dashboard() {
         <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">旅遊總花費</p>
+              <p className="text-sm font-medium text-gray-500">
+                {isDaily ? (monthOffset === 0 ? '本月花費' : `${monthNum} 月花費`) : '旅遊總花費'}
+              </p>
               <p className="mt-0.5 text-2xl font-bold text-gray-900">{formatAmount(tripTotal, trip.currency)}</p>
               {!isTWDTrip && (
                 <p className="text-xs text-gray-400">{formatAmount(sumTWD(tripExpenses, trip.exchangeRate), 'TWD')}</p>
@@ -175,7 +203,7 @@ export default function Dashboard() {
         {/* Trip stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: '旅遊天數', value: `第 ${elapsed} 天`, sub: `剩 ${daysLeft} 天` },
+            { label: isDaily ? '本月天數' : '旅遊天數', value: `第 ${elapsed} 天`, sub: `剩 ${daysLeft} 天` },
             { label: '日均消費', value: formatAmount(dailyAvg, trip.currency), sub: isTWDTrip ? '' : formatAmount(dailyAvgTWD, 'TWD') },
             { label: '每日預算', value: daysLeft > 0 ? formatAmount(dailyBudget, trip.currency) : '-', sub: daysLeft > 0 && !isTWDTrip ? formatAmount(dailyBudgetTWD, 'TWD') : '' },
           ].map(({ label, value, sub }) => (
