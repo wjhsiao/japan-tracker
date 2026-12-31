@@ -98,9 +98,15 @@ export interface OcrResult {
   date: string
 }
 
+/** 'travel' = fixed date range you set; 'daily' = always the current calendar month (auto-rolls over). */
+export type TripKind = 'travel' | 'daily'
+
 export interface Trip {
   id: string
   name: string
+  /** Absent on ledgers created before daily mode existed — treated as 'travel'. */
+  kind?: TripKind
+  /** For 'daily' ledgers startDate/tripDays are ignored (derived from the month) — see resolveTrip(). */
   startDate: string
   tripDays: number
   /** Budget in this trip's own currency (see `currency`). */
@@ -125,6 +131,8 @@ export interface Settings {
   me?: string
   /** When true (and `me` is set), every view counts only expenses paid by `me`. Per device. */
   viewMine?: boolean
+  /** Which month a 'daily' ledger is showing: 0 = this month, -1 = last month, … Per device; ignored for 'travel'. */
+  monthOffset?: number
 }
 
 export const DEFAULT_TRIP_ID = 'trip-default'

@@ -37,6 +37,8 @@ export interface CategoryBar {
 
 export interface TripRecap {
   name: string
+  /** 'daily' ledgers get monthly wording on the recap card. */
+  kind: 'travel' | 'daily'
   total: number
   totalTWD: number
   /** Which currency total / dailyAvg / biggestDay.amount / biggestItem.amount are in. */
@@ -112,6 +114,7 @@ export function buildTripRecap(expenses: Expense[], trip: Trip, payer?: string):
 
   return {
     name: trip.name,
+    kind: trip.kind ?? 'travel',
     total,
     totalTWD,
     currency: trip.currency,

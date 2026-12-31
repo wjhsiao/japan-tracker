@@ -65,8 +65,23 @@ export function saveSettings(s: Settings): void {
 
 /* ── Trip helpers ─────────────────────────────────────────── */
 
+/**
+ * The date range a ledger actually covers. A 'travel' ledger is returned as stored. A
+ * 'daily' ledger is the calendar month `monthOffset` months from `now` (0 = this month),
+ * so it rolls over by itself and never needs a new ledger each month. Pure: `now` is
+ * injectable for tests.
+ */
+export function resolveTrip(t: Trip, monthOffset = 0, now: Date = new Date()): Trip {
+  if (t.kind !== 'daily') return t
+  const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1)
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  return { ...t, startDate: localDate(first), tripDays: days }
+}
+
+/** The active ledger with its real date range (daily ledgers resolved to the chosen month). */
 export function getActiveTrip(s: Settings): Trip {
-  return s.trips.find(t => t.id === s.activeTripId) ?? s.trips[0] ?? DEFAULT_SETTINGS.trips[0]
+  const t = s.trips.find(x => x.id === s.activeTripId) ?? s.trips[0] ?? DEFAULT_SETTINGS.trips[0]
+  return resolveTrip(t, Math.min(0, s.monthOffset ?? 0))
 }
 
 /** Inclusive end date (YYYY-MM-DD) of a trip. Uses local date math (no UTC shift). */

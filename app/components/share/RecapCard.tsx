@@ -31,7 +31,9 @@ const RecapCard = forwardRef<HTMLDivElement, Props>(function RecapCard({ recap, 
       <div className="relative flex h-full flex-col p-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">🗾 旅程回顧</span>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+            {recap.kind === 'daily' ? '📒 月報' : '🗾 旅程回顧'}
+          </span>
           <span className="text-xs opacity-80">{period}</span>
         </div>
         <h1 className="mt-3 text-2xl font-bold leading-tight">{recap.name}</h1>
